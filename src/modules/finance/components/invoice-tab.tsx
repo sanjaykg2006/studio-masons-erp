@@ -21,6 +21,7 @@ import {
   type TaxLine,
   type TaxLineForm,
 } from "@/modules/finance/types";
+import { gstTypeWarning } from "@/modules/finance/validation";
 import type { ApproveSeed } from "@/modules/finance/components/finance-view";
 import {
   accountsApproveInvoice,
@@ -127,6 +128,7 @@ export function InvoiceTab({
           onDone={() => setAdding(false)}
           onError={setError}
           onSubmitted={() => {
+            setError(null);
             setAdding(false);
             router.refresh();
           }}
@@ -311,10 +313,12 @@ export function InvoiceTab({
                               projectId={projectId}
                               invoiceId={inv.id}
                               seed={approveSeed[inv.id]}
+                              order={orders.find((o) => o.po_number === inv.po_number)}
                               pending={pending}
                               onCancel={() => setBooking(null)}
                               onError={setError}
                               onDone={() => {
+                                setError(null);
                                 setBooking(null);
                                 router.refresh();
                               }}
@@ -334,6 +338,7 @@ export function InvoiceTab({
                               onCancel={() => setRaising(null)}
                               onError={setError}
                               onDone={() => {
+                                setError(null);
                                 setRaising(null);
                                 router.refresh();
                               }}
@@ -352,6 +357,13 @@ export function InvoiceTab({
     </div>
   );
 }
+
+const GstWarning = ({ text }: { text: string | null }) =>
+  text && (
+    <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
+      {text}
+    </p>
+  );
 
 /** PM enters a new vendor invoice against a PO. */
 function CreateInvoiceForm({
@@ -396,6 +408,9 @@ function CreateInvoiceForm({
     });
     return c.total;
   }, [lines]);
+
+  const order = orders.find((o) => o.id === orderId);
+  const gstWarning = gstTypeWarning(order?.vendor_gstin, order?.billing_branch_gstin, toLines(lines));
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -525,6 +540,7 @@ function CreateInvoiceForm({
                   <Plus className="size-3" /> Add line
                 </button>
               )}
+              <GstWarning text={gstWarning} />
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -563,6 +579,7 @@ function BookInvoiceForm({
   projectId,
   invoiceId,
   seed,
+  order,
   pending,
   onCancel,
   onError,
@@ -571,6 +588,7 @@ function BookInvoiceForm({
   projectId: string;
   invoiceId: string;
   seed: ApproveSeed[string];
+  order: FinanceOrder | undefined;
   pending: boolean;
   onCancel: () => void;
   onError: (e: string) => void;
@@ -670,6 +688,9 @@ function BookInvoiceForm({
                 <Plus className="size-3" /> Add line
               </button>
             )}
+            <GstWarning
+              text={gstTypeWarning(order?.vendor_gstin, order?.billing_branch_gstin, toLines(lines))}
+            />
             <label className="text-muted-foreground flex items-center justify-between gap-2 text-sm">
               Other charges
               <input className={cn(field, "w-28")} inputMode="decimal" value={otherCharges} onChange={(e) => setOtherCharges(e.target.value)} aria-label="Other charges" />

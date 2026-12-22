@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TaxLine } from "@/modules/finance/types";
 import {
+  gstTypeWarning,
   validateAccountsBooking,
   validateAdvanceRequest,
   validateBillingBranch,
@@ -101,5 +102,30 @@ describe("validateBillingBranch", () => {
   it("requires a name", () => {
     expect(validateBillingBranch("Head Office")).toBeNull();
     expect(validateBillingBranch("   ")).toBe("Enter a branch name.");
+  });
+});
+
+describe("gstTypeWarning", () => {
+  const karnataka = "29ABCDE1234F1Z5";
+  const karnatakaBranch = "29ABFCS4554A1ZE";
+  const delhi = "07ABFCS4554A1ZK";
+  const igst = [{ base: 100, sgst: 0, cgst: 0, igst: 18 }];
+  const local = [{ base: 100, sgst: 9, cgst: 9, igst: 0 }];
+
+  it("warns about IGST within one state and CGST/SGST across states", () => {
+    expect(gstTypeWarning(karnataka, karnatakaBranch, igst)).toMatch(/same state/);
+    expect(gstTypeWarning(karnataka, delhi, local)).toMatch(/different states/);
+  });
+
+  it("says nothing when the type fits, or no GST is charged", () => {
+    expect(gstTypeWarning(karnataka, karnatakaBranch, local)).toBeNull();
+    expect(gstTypeWarning(karnataka, delhi, igst)).toBeNull();
+    expect(gstTypeWarning(karnataka, delhi, [{ base: 100, sgst: 0, cgst: 0, igst: 0 }])).toBeNull();
+  });
+
+  it("says nothing when a GSTIN is missing or malformed", () => {
+    expect(gstTypeWarning(null, delhi, local)).toBeNull();
+    expect(gstTypeWarning(karnataka, undefined, igst)).toBeNull();
+    expect(gstTypeWarning("29", delhi, local)).toBeNull();
   });
 });

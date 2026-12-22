@@ -62,5 +62,10 @@ export type PettyCashCategory = { id: string; name: string; active: boolean };
 export type ProjectOption = { id: string; name: string };
 
 export function inr(n: number): string {
-  return `₹${(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  // Whole rupees stay short (₹500); anything with paise shows both digits (₹500.50).
+  const v = Math.round((n ?? 0) * 100) / 100;
+  return `₹${v.toLocaleString("en-IN", {
+    minimumFractionDigits: Number.isInteger(v) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
 }

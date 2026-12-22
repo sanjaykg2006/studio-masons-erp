@@ -1,7 +1,7 @@
 -- Money: vendor invoices, payment requests, PO advances, retention, petty cash.
 begin;
 \ir _helpers.psql
-select plan(33);
+select plan(35);
 
 -- ── Setup ────────────────────────────────────────────────────────────────────
 select tests.person('accounts', tests.role('T Accounts', array[
@@ -61,12 +61,14 @@ select lives_ok(pg_temp.invoice_sql(pg_temp.v('po'), 'V-1', 500), 'an invoice wi
 select throws_ok(pg_temp.invoice_sql(pg_temp.v('po'), 'v-1', 100),
   'An invoice with number "v-1" already exists for this vendor',
   'the same vendor invoice number cannot be entered twice');
--- A second bill takes the PO to ₹1,200 invoiced against ₹1,000 ordered.
-select lives_ok(pg_temp.invoice_sql(pg_temp.v('po'), 'V-2', 700), 'an over-cap invoice can still be entered (flagged)');
+-- A second bill is bigger than the whole ₹1,000 PO.
+select lives_ok(pg_temp.invoice_sql(pg_temp.v('po'), 'V-2', 1200), 'an over-cap invoice can still be entered (flagged)');
 select tests.logout();
 insert into t select 'inv1', id from public.finance_invoices where vendor_invoice_no = 'V-1';
 insert into t select 'inv2', id from public.finance_invoices where vendor_invoice_no = 'V-2';
 select ok(public.invoice_over_cap(pg_temp.v('inv2')), 'invoicing past the PO value is flagged over the cap');
+select ok(not public.invoice_over_cap(pg_temp.v('inv1')),
+          'an oversized bill still waiting does not flag the others on its PO');
 
 select tests.login('accounts');
 select throws_ok(format('select public.approval_decide(%L, true, null)', tests.request('invoice', pg_temp.v('inv1'))),
@@ -85,6 +87,7 @@ select is(public.approval_decide(tests.request('invoice', pg_temp.v('inv2')), tr
 select tests.logout();
 select is((select status::text from public.finance_invoices where id = pg_temp.v('inv2')), 'pending_accounts',
           'an approved invoice goes to Accounts to book');
+select ok(public.invoice_over_cap(pg_temp.v('inv1')), 'once approved, a bill does count against the PO for the rest');
 
 -- ── Payment requests ─────────────────────────────────────────────────────────
 select tests.login('accounts');

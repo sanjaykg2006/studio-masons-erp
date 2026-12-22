@@ -37,7 +37,7 @@ export function RetentionTab({
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm">
         5% held on each invoice, released after 12 months. Accounts pays it when it matures;
-        early release needs a Director request and MD approval.
+        early release has to be requested and approved first.
       </p>
 
       {error && (

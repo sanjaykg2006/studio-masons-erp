@@ -43,6 +43,33 @@ export function validateTaxLines(lines: TaxLine[]): string | null {
   return null;
 }
 
+/** The two-digit state code a GSTIN starts with, or null when it isn't one. */
+const gstState = (gstin: string | null | undefined) =>
+  /^\d{2}[0-9A-Z]{13}$/i.test(gstin?.trim() ?? "") ? gstin!.trim().slice(0, 2) : null;
+
+/**
+ * Whether the GST type on a bill looks wrong for the two states involved: the
+ * same state is normally CGST + SGST, different states IGST. A warning, never a
+ * refusal: the place of supply (a site in another state, an SEZ) can make the
+ * unusual type the right one. Says nothing when either GSTIN is missing.
+ */
+export function gstTypeWarning(
+  vendorGstin: string | null | undefined,
+  branchGstin: string | null | undefined,
+  lines: TaxLine[]
+): string | null {
+  const vendor = gstState(vendorGstin);
+  const branch = gstState(branchGstin);
+  if (!vendor || !branch) return null;
+  const local = lines.some((l) => l.sgst > 0 || l.cgst > 0);
+  const inter = lines.some((l) => l.igst > 0);
+  if (vendor === branch && inter)
+    return "The vendor and the billing branch are in the same state, so this is normally CGST + SGST, not IGST. Check the bill before you save.";
+  if (vendor !== branch && local)
+    return "The vendor and the billing branch are in different states, so this is normally IGST, not CGST + SGST. Check the bill before you save.";
+  return null;
+}
+
 /** PM entering a vendor invoice. */
 export function validateInvoiceEntry(input: {
   orderId: string;

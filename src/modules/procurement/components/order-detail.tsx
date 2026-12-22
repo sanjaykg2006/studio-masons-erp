@@ -347,7 +347,7 @@ export function OrderDetailView({
               </CardTitle>
               <CardDescription>
                 {isAmending
-                  ? "Opened by mistake? Cancelling puts the PO back as it was, with its original sign-offs."
+                  ? "Changing a quantity or rate starts the sign-offs again. Opened by mistake? Cancelling puts the PO back as it was, with its original sign-offs."
                   : "The PO goes through its approval stages before it can be released."}
               </CardDescription>
             </div>

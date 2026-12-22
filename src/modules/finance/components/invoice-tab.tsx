@@ -22,6 +22,8 @@ import {
   type TaxLineForm,
 } from "@/modules/finance/types";
 import { gstTypeWarning } from "@/modules/finance/validation";
+import { RejectionLine } from "@/modules/access/components/rejection-note";
+import type { RejectionNote } from "@/modules/access/rejection-notes";
 import type { ApproveSeed } from "@/modules/finance/components/finance-view";
 import {
   accountsApproveInvoice,
@@ -59,12 +61,14 @@ export function InvoiceTab({
   invoices,
   orders,
   approveSeed,
+  rejections,
   canCreate,
 }: {
   projectId: string;
   invoices: InvoiceSummary[];
   orders: FinanceOrder[];
   approveSeed: ApproveSeed;
+  rejections: Record<string, RejectionNote>;
   canCreate: boolean;
 }) {
   const router = useRouter();
@@ -202,6 +206,7 @@ export function InvoiceTab({
                               waiting for {inv.stage_label}
                             </span>
                           )}
+                          <RejectionLine note={rejections[inv.id]} />
                         </td>
                         <td className="text-muted-foreground py-2">
                           {inv.days_due == null ? "—" : `${inv.days_due}d`}

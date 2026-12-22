@@ -14,6 +14,8 @@ import {
   type PaymentStatus,
   type PaymentSummary,
 } from "@/modules/finance/types";
+import { RejectionLine } from "@/modules/access/components/rejection-note";
+import type { RejectionNote } from "@/modules/access/rejection-notes";
 import { decidePayment, markPaymentPaid } from "@/modules/finance/actions";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -34,9 +36,11 @@ const PRIORITY_TONE: Record<string, string> = {
 export function PaymentTab({
   projectId,
   payments,
+  rejections,
 }: {
   projectId: string;
   payments: PaymentSummary[];
+  rejections: Record<string, RejectionNote>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -97,6 +101,7 @@ export function PaymentTab({
                         >
                           {PAYMENT_STATUS_LABEL[p.status]}
                         </span>
+                        <RejectionLine note={rejections[p.id]} />
                         {p.status === "pending_director" && p.stage_label && (
                           <span className="text-muted-foreground block text-[10px]">
                             waiting for {p.stage_label}

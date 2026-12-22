@@ -205,6 +205,7 @@ export function PettyCashView({
                           <div className="text-muted-foreground text-xs">
                             {e.mine ? "You" : e.created_name ?? "—"} · {KIND_LABEL[e.kind]}
                           </div>
+                          {e.description && <div className="max-w-72 text-xs break-words">{e.description}</div>}
                         </td>
                         <td className="text-muted-foreground py-2">{e.project_name ?? "Company"}</td>
                         <td className="py-2">{inr(e.amount)}</td>

@@ -122,7 +122,8 @@ export function OrderDetailView({
     // It used to fall through to ?? "" and open the amendment anyway.
     const note = window.prompt("What is changing in this amendment? (optional)");
     if (note === null) return;
-    run(() => startAmendment(projectId, order.id, note));
+    // Start from the PO as saved, not from numbers typed in an earlier, undone amendment.
+    run(() => startAmendment(projectId, order.id, note), () => setEdits({}));
   };
 
   const undoAmendment = () => {
@@ -131,7 +132,7 @@ export function OrderDetailView({
         "Cancel this amendment? The PO goes back to how it was, with its original sign-offs, and any line edits are undone."
       )
     ) {
-      run(() => cancelAmendment(projectId, order.id));
+      run(() => cancelAmendment(projectId, order.id), () => setEdits({}));
     }
   };
 
@@ -264,6 +265,11 @@ export function OrderDetailView({
               {order.cancel_reason ? `: “${order.cancel_reason}”` : "."}
             </CardDescription>
           </CardHeader>
+          {!order.can_approve_cancel && (
+            <CardContent className="text-muted-foreground text-sm">
+              Waiting for someone else to approve it.
+            </CardContent>
+          )}
           {order.can_approve_cancel && (
             <CardContent className="flex flex-wrap items-center gap-2">
               <Button

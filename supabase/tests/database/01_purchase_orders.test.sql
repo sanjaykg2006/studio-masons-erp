@@ -1,7 +1,7 @@
 -- Purchase orders: generating, approving, releasing, receiving and cancelling.
 begin;
 \ir _helpers.psql
-select plan(27);
+select plan(29);
 
 -- ── Setup ────────────────────────────────────────────────────────────────────
 select tests.person('buyer', tests.role('T Buyer', array[
@@ -10,6 +10,8 @@ select tests.person('buyer', tests.role('T Buyer', array[
 select tests.person('finance', tests.role('T Finance', array['procurement.order:read']));
 select tests.person('director', tests.role('T Director', array[
   'procurement.order:read', 'procurement.order:approve']));
+select tests.person('both', tests.role('T Edit and approve', array[
+  'procurement.order:read', 'procurement.order:update', 'procurement.order:approve']));
 select tests.person('outsider', tests.role('T Outsider'));
 select tests.stages('order', array[
   (select role_id from public.profiles where id = tests.uid('finance')),
@@ -162,6 +164,12 @@ select public.record_receipt(pg_temp.v('po2'), null, '', tests.receive(tests.ord
 select public.request_order_cancel(pg_temp.v('po2'), 'Vendor stopped delivering');
 select throws_ok(format('select public.approve_order_cancel(%L)', pg_temp.v('po2')),
   'Not authorized to approve a cancellation (Director)', 'the buyer cannot approve their own cancellation request');
+select tests.login('both');
+select public.request_order_cancel(pg_temp.v('po2'), 'Vendor stopped delivering');
+select throws_ok(format('select public.approve_order_cancel(%L)', pg_temp.v('po2')),
+  'You can''t approve your own request', 'holding both ticks is not enough to cancel a PO alone');
+select ok(not (select can_approve_cancel from public.get_order(pg_temp.v('po2'))),
+          'the PO page does not offer it to them either');
 select tests.login('director');
 select public.approve_order_cancel(pg_temp.v('po2'));
 select tests.logout();

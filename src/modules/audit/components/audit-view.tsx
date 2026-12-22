@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { actionLabel, actorLabel } from "@/modules/audit/format";
 import type { AuditDepartment, AuditEntry } from "@/modules/audit/data";
+import { indiaDateTime } from "@/lib/india-time";
 
 /**
  * Read-only view of the audit trail. Server-rendered — receives an already-loaded
@@ -119,7 +120,7 @@ export function AuditView({
                 {entries.map((e) => (
                   <tr key={e.id} className="border-b last:border-0 align-top">
                     <td className="text-muted-foreground py-2 whitespace-nowrap">
-                      {new Date(e.created_at).toLocaleString("en-GB")}
+                      {indiaDateTime(e.created_at)}
                     </td>
                     <td className="py-2">{actorLabel(e.actor_name, e.actor_email)}</td>
                     <td className="text-muted-foreground py-2 whitespace-nowrap">

@@ -11,6 +11,7 @@ import {
 import { errorActor, sourceLabel } from "@/modules/errorlog/format";
 import type { AlertSetup, ErrorEntry } from "@/modules/errorlog/data";
 import { TestAlertButton } from "@/modules/errorlog/components/test-alert-button";
+import { indiaDateTime } from "@/lib/india-time";
 
 /**
  * Read-only view of the error log. Server-rendered — receives an already-loaded
@@ -155,7 +156,7 @@ export function ErrorLogView({
                       {sourceLabel(e.source)}
                     </span>
                     <span className="text-muted-foreground whitespace-nowrap">
-                      {new Date(e.occurred_at).toLocaleString("en-GB")}
+                      {indiaDateTime(e.occurred_at)}
                     </span>
                     <span className="font-medium">{e.message}</span>
                     {e.user_note && (

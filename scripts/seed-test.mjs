@@ -116,6 +116,13 @@ await upsert(
   "department_id,user_id"
 );
 
+// Paying petty cash is ticked per person, so the demo's Accounts person has it.
+await upsert(
+  "team_member_permissions",
+  [{ department_id: dept("finance"), user_id: uid.accounts, resource: "pettycash.pay", action: "issue" }],
+  "department_id,user_id,resource,action"
+);
+
 // ── Clear what people entered ───────────────────────────────────────────────
 // Children before the rows they point at, where the database won't cascade.
 const PEOPLE_DATA = [

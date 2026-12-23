@@ -36,12 +36,15 @@ export async function getOrder(
   orderId: string
 ): Promise<{ order: OrderDetail; lines: OrderLine[] } | null> {
   const supabase = await createClient();
-  const [{ data: header }, { data: lines }] = await Promise.all([
+  const [{ data: header }, { data: lines }, { data: terms }] = await Promise.all([
     supabase.rpc("get_order", { p_order: orderId }),
     supabase.rpc("get_order_lines", { p_order: orderId }),
+    supabase.from("procurement_orders").select("billing_branch_id").eq("id", orderId).maybeSingle(),
   ]);
   const order = ((header ?? []) as OrderDetail[])[0];
   if (!order) return null;
+  order.billing_branch_id =
+    (terms as { billing_branch_id: string | null } | null)?.billing_branch_id ?? null;
   order.wait_reason = null;
   if (order.approval_status === "pending" && !order.can_decide && order.approval_id) {
     const { data: reason } = await supabase.rpc("approval_wait_reason", {

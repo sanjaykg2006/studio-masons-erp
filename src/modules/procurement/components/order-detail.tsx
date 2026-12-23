@@ -520,7 +520,7 @@ export function OrderDetailView({
                   const rate = rateOf(l);
                   const budgetAmt = qty * (l.budget_rate ?? 0);
                   const vendorAmt = qty * rate;
-                  const over = (l.budget_rate ?? 0) > 0 && vendorAmt > budgetAmt;
+                  const over = l.budget_rate != null && rate > l.budget_rate;
                   const balance = l.qty_ordered - l.qty_received;
                   return (
                     <tr key={l.id} className="border-b last:border-0">

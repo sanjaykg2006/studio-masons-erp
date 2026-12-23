@@ -1,6 +1,7 @@
 import { type EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
+import { safePath } from "@/core/auth/safe-path";
 import { createClient } from "@/core/supabase/server";
 
 /**
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
-  const next = searchParams.get("next") ?? "/dashboard";
+  const next = safePath(searchParams.get("next"));
 
   const supabase = await createClient();
   const { error } = code
@@ -33,13 +34,12 @@ export async function GET(request: Request) {
   if (!error) {
     const forwardedHost = request.headers.get("x-forwarded-host");
     const isLocal = process.env.NODE_ENV === "development";
-    const safeNext = next.startsWith("/") ? next : "/dashboard";
 
     // An invite or recovery link signs the person in but leaves the account
     // with NO password of their own — they'd be stuck on magic links forever.
     // Send them to choose one before they reach the app.
     const dest =
-      type === "invite" || type === "recovery" ? "/set-password" : safeNext;
+      type === "invite" || type === "recovery" ? "/set-password" : next;
 
     if (isLocal) return NextResponse.redirect(`${origin}${dest}`);
     if (forwardedHost)

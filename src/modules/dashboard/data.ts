@@ -1,8 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/core/supabase/server";
-import { can } from "@/core/rbac/can";
-import { getFinanceSummary } from "@/modules/finance/data";
+import { canSeeFinanceReports, getFinanceSummary } from "@/modules/finance/data";
 import { listProjects } from "@/modules/projects/data";
 import {
   DESIGN_STAGES,
@@ -38,7 +37,7 @@ export type DashboardData = {
   projects: DashboardProject[];
   /** True when more projects exist than the cards show (render "View all"). */
   hasMore: boolean;
-  /** Present only when the viewer has finance.invoice:read. */
+  /** Present only for the viewers who can open Finance reports. */
   finance: DashboardFinance | null;
 };
 
@@ -66,7 +65,7 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
   const totalProjects = projects.length;
   const activeProjects = projects.filter((p) => p.status !== "finalised").length;
 
-  const finance = (await can("finance.invoice", "read"))
+  const finance = (await canSeeFinanceReports())
     ? await getFinance()
     : null;
 

@@ -2,19 +2,21 @@
 
 import { useActionState, useState } from "react";
 
-import { signIn, signInWithMagicLink } from "@/core/auth/actions";
+import { requestPasswordReset, signIn, signInWithMagicLink } from "@/core/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { cn } from "@/lib/utils";
 
-type Mode = "signin" | "magic";
+type Mode = "signin" | "magic" | "reset";
 
 /**
  * Login form for an invite-only ERP — sign-in only, no self-registration.
- * Two methods for existing accounts:
+ * For existing accounts:
  *   - signin → email + password   (Server Action: signIn)
  *   - magic  → passwordless link   (Server Action: signInWithMagicLink)
+ *   - reset  → link to choose a new password (Server Action: requestPasswordReset)
  *
  * Adding Microsoft Entra ID SSO later means dropping an OAuth button here that
  * calls supabase.auth.signInWithOAuth({ provider: "azure" }). No other change.
@@ -31,9 +33,16 @@ export function AuthForm({ redirectTo }: { redirectTo: string }) {
     null
   );
 
-  const action = mode === "signin" ? signinAction : magicAction;
-  const pending = mode === "signin" ? signinPending : magicPending;
-  const errorState = mode === "signin" ? signinState : magicState;
+  const [resetState, resetAction, resetPending] = useActionState(
+    requestPasswordReset,
+    null
+  );
+
+  const { action, pending, state } = {
+    signin: { action: signinAction, pending: signinPending, state: signinState },
+    magic: { action: magicAction, pending: magicPending, state: magicState },
+    reset: { action: resetAction, pending: resetPending, state: resetState },
+  }[mode];
 
   return (
     <div className="space-y-4">
@@ -50,7 +59,7 @@ export function AuthForm({ redirectTo }: { redirectTo: string }) {
             onClick={() => setMode(value)}
             className={cn(
               "rounded-md px-2 py-1.5 font-medium transition-colors",
-              mode === value
+              mode === value || (mode === "reset" && value === "signin")
                 ? "bg-background text-foreground shadow-sm"
                 : "hover:text-foreground"
             )}
@@ -59,6 +68,13 @@ export function AuthForm({ redirectTo }: { redirectTo: string }) {
           </button>
         ))}
       </div>
+
+      {mode === "reset" && (
+        <p className="text-muted-foreground text-sm">
+          Enter your email and we&apos;ll send you a link to choose a new
+          password.
+        </p>
+      )}
 
       <form action={action} className="space-y-4">
         <input type="hidden" name="redirectTo" value={redirectTo} />
@@ -77,11 +93,19 @@ export function AuthForm({ redirectTo }: { redirectTo: string }) {
 
         {mode === "signin" && (
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              <button
+                type="button"
+                onClick={() => setMode("reset")}
+                className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               autoComplete="current-password"
               placeholder="••••••••"
               required
@@ -89,8 +113,8 @@ export function AuthForm({ redirectTo }: { redirectTo: string }) {
           </div>
         )}
 
-        {errorState && errorState.ok === false && (
-          <p className="text-destructive text-sm">{errorState.error}</p>
+        {state && state.ok === false && (
+          <p role="alert" className="text-destructive text-sm">{state.error}</p>
         )}
 
         {mode === "magic" && magicState?.ok && (
@@ -100,13 +124,33 @@ export function AuthForm({ redirectTo }: { redirectTo: string }) {
           </p>
         )}
 
+        {mode === "reset" && resetState?.ok && (
+          <p role="status" className="text-sm text-green-600 dark:text-green-500">
+            If that account exists, a link to choose a new password is on its
+            way — check your email. Open it in this same browser.
+          </p>
+        )}
+
         <Button type="submit" className="w-full" disabled={pending}>
           {pending
             ? "Please wait…"
             : mode === "signin"
               ? "Sign in"
-              : "Send magic link"}
+              : mode === "magic"
+                ? "Send magic link"
+                : "Send reset link"}
         </Button>
+
+        {mode === "reset" && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full"
+            onClick={() => setMode("signin")}
+          >
+            Back to sign in
+          </Button>
+        )}
       </form>
     </div>
   );

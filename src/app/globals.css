@@ -128,3 +128,11 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* On a phone, a table wider than its card scrolls inside it instead of being
+   cut off at the edge. */
+@media (max-width: 767px) {
+  [data-slot="card-content"]:has(table) {
+    overflow-x: auto;
+  }
+}

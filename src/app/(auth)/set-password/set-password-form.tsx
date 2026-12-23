@@ -4,8 +4,8 @@ import { useActionState } from "react";
 
 import { setPassword } from "@/core/auth/actions";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 
 /**
  * Choose-your-password form, shown once after an invite or a recovery link.
@@ -19,10 +19,9 @@ export function SetPasswordForm() {
     <form action={action} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="password">New password</Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
           placeholder="At least 8 characters"
           minLength={8}
@@ -33,10 +32,9 @@ export function SetPasswordForm() {
 
       <div className="space-y-2">
         <Label htmlFor="confirm">Confirm password</Label>
-        <Input
+        <PasswordInput
           id="confirm"
           name="confirm"
-          type="password"
           autoComplete="new-password"
           placeholder="Type it again"
           minLength={8}

@@ -51,10 +51,11 @@ export function PoDocumentPanel({
   branches: FinanceBranch[];
 }) {
   const [open, setOpen] = useState(false);
-  // Finance's list, in its own order; the first active branch is the default.
-  // (get_order doesn't return the order's stored billing_branch_id, so the
-  // document's branch and the one Finance recorded are still chosen separately.)
-  const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
+  // The branch Finance recorded on the PO (Finance → POs & advances). Without one
+  // it must be picked: this sets the GSTIN the vendor bills to, so never guess.
+  const [branchId, setBranchId] = useState(
+    branches.some((b) => b.id === order.billing_branch_id) ? order.billing_branch_id! : ""
+  );
   const [subject, setSubject] = useState("");
   const [quotationRef, setQuotationRef] = useState("");
   const [quotationDate, setQuotationDate] = useState("");
@@ -102,7 +103,12 @@ export function PoDocumentPanel({
     setGenerating(true);
     try {
       const { generatePoPdf } = await import("@/modules/procurement/po-document");
-      const row = branches.find((b) => b.id === branchId) ?? branches[0];
+      const row = branches.find((b) => b.id === branchId);
+      if (!row && branches.length > 0) {
+        setOpen(true);
+        setError("Choose the billing address (GST branch) for this PO first.");
+        return;
+      }
       if (!row) {
         // Refuse rather than print a stale address from code: this document
         // goes to a vendor and its GSTIN has to be the one Finance maintains.
@@ -194,6 +200,7 @@ export function PoDocumentPanel({
                 className={fieldCls}
                 aria-label="Billing branch"
               >
+                <option value="">— choose the branch —</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}

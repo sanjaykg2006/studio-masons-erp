@@ -277,6 +277,8 @@ export type OrderDetail = {
   director_approved_name: string | null;
   senior_bypass_by: string | null;
   senior_bypass_name: string | null;
+  /** The GST branch Finance recorded on the PO; the PO document prints it. */
+  billing_branch_id: string | null;
   issued_at: string | null;
   cancel_reason: string | null;
   cancel_requested_by: string | null;

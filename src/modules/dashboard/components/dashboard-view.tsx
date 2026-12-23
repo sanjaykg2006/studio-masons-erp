@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { TIME_ZONE } from "@/lib/india-time";
 import { inr } from "@/modules/finance/types";
 import {
   ProjectPhaseBadge,
@@ -154,9 +155,11 @@ function ProgressBar({ pct }: { pct: number }) {
   );
 }
 
-/** Time-of-day greeting, computed on the server. */
+/** Time-of-day greeting. The server runs on UTC; the office is in India. */
 function greeting(): string {
-  const h = new Date().getHours();
+  const h = Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", hourCycle: "h23" }).format(new Date())
+  );
   if (h < 12) return "Good morning";
   if (h < 17) return "Good afternoon";
   return "Good evening";

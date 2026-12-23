@@ -3,7 +3,7 @@
  * plain toLocaleString() there prints times 5½ hours early (and, late at night,
  * the previous day).
  */
-const TIME_ZONE = "Asia/Kolkata";
+export const TIME_ZONE = "Asia/Kolkata";
 
 /** e.g. "22/12/2026, 12:09:30" */
 export const indiaDateTime = (iso: string): string =>

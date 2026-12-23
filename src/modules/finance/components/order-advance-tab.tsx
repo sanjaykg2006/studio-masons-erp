@@ -223,6 +223,8 @@ function TermsForm({
   const [advTds, setAdvTds] = useState(String(order.advance_tds_pct ?? 2));
 
   const advanceLocked = !!order.advance_approved_at;
+  // The approver must decide the amount they were shown (0114).
+  const advanceWaiting = !advanceLocked && !!order.advance_stage_label;
 
   const saveTerms = (e: FormEvent) => {
     e.preventDefault();
@@ -274,6 +276,11 @@ function TermsForm({
           {advanceLocked ? (
             <p className="text-muted-foreground text-xs">
               Advance of {inr(order.advance_requested ?? 0)} is already approved and can no longer be changed.
+            </p>
+          ) : advanceWaiting ? (
+            <p className="text-muted-foreground text-xs">
+              Advance of {inr(order.advance_requested ?? 0)} is waiting for {order.advance_stage_label}. It can be
+              changed only if it is turned down.
             </p>
           ) : (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

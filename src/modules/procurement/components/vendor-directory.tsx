@@ -113,8 +113,8 @@ export function VendorDirectory({
           <h1 className="text-2xl font-semibold tracking-tight">Vendor directory</h1>
           <p className="text-muted-foreground">
             The company&apos;s suppliers, subcontractors and service providers. A new
-            vendor stays <span className="font-medium">Pending</span> until Finance
-            marks it approved.
+            vendor stays <span className="font-medium">Pending</span> until it is
+            approved.
           </p>
         </div>
         {canCreate && (

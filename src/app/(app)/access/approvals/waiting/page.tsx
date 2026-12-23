@@ -6,8 +6,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { listWaitingApprovals, waitingItemHref } from "@/modules/access/approval-data";
 import { STALE_DAYS } from "@/modules/access/waiting";
-
-const inr = (n: number) => `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+import { inr } from "@/modules/finance/types";
 
 /**
  * Waiting approvals — every item waiting on a decision, who can give it right

@@ -61,11 +61,11 @@ describe("where each module is set", () => {
   });
 
   it("uses a stored choice only when the resource allows it", () => {
-    const vendor = get("procurement.vendor");
-    expect(effectiveHome(vendor, "company")).toBe("company");
-    // The vendor list only checks job titles and team ticks: a Project-roles
-    // home would be a dead tick, so it falls back to the default.
-    expect(effectiveHome(vendor, "project")).toBe("department");
+    const pay = get("pettycash.pay");
+    expect(effectiveHome(pay, "company")).toBe("company");
+    // Petty cash only checks job titles and team ticks: a Project-roles home
+    // would be a dead tick, so it falls back to the default.
+    expect(effectiveHome(pay, "project")).toBe("department");
   });
 
   it("starts where each module lived before it became a setting", () => {
@@ -76,8 +76,6 @@ describe("where each module is set", () => {
     // is an approval stage, not a tick (0092).
     expect(effectiveHome(get("project.change"))).toBe("project");
     expect(get("project.change").actions).toEqual(["read", "create"]);
-    expect(effectiveHome(get("procurement.vendor"))).toBe("department");
-    expect(effectiveHome(get("inventory.asset"))).toBe("department");
     expect(effectiveHome(get("audit"))).toBe("department");
     expect(effectiveHome(get("dashboard"))).toBe("company");
     expect(effectiveHome(get("pettycash.entry"))).toBe("company");
@@ -99,16 +97,19 @@ describe("where each module is set", () => {
     // These are checked with has_permission, which reads job titles and team
     // ticks only. (project.template uses has_permission_anywhere, so it may.)
     for (const id of [
-      "procurement.vendor",
-      "inventory.asset",
-      "finance.settings",
-      "design.template",
       "pettycash.entry",
       "pettycash.pay",
       "audit",
       "errorlog",
     ]) {
       expect(get(id).homes).not.toContain("project");
+    }
+  });
+
+  it("offers Project roles for the shared tools the database reads them for", () => {
+    // Mirrors is_shared_tool() (0113).
+    for (const id of ["procurement.vendor", "inventory.asset", "design.template", "finance.settings"]) {
+      expect(effectiveHome(get(id)), id).toBe("project");
     }
   });
 

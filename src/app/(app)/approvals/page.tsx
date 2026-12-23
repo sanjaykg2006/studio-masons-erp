@@ -1,3 +1,4 @@
+import { requireUser } from "@/core/auth/get-user";
 import { listMyApprovals } from "@/modules/approvals/data";
 import { MyApprovalsView } from "@/modules/approvals/components/my-approvals-view";
 
@@ -6,5 +7,6 @@ import { MyApprovalsView } from "@/modules/approvals/components/my-approvals-vie
  * whose current approval stage this person holds.
  */
 export default async function MyApprovalsPage() {
+  await requireUser();
   return <MyApprovalsView items={await listMyApprovals()} />;
 }

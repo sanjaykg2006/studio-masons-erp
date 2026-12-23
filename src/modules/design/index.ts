@@ -24,7 +24,7 @@ export const designModule: ModuleDefinition = {
       label: "Design · Templates",
       actions: ["read", "create", "update", "delete"],
       // The template library is shared across the department.
-      homes: ["department", "company"],
+      homes: ["project", "department", "company"],
     },
     {
       id: "design.folder",

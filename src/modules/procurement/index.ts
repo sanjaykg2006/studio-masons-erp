@@ -11,8 +11,9 @@ import type { ModuleDefinition } from "@/core/modules/registry";
  *
  * Project-scoped resources may be set per project role or per person on People
  * & Access (a per-person tick then applies on every project). The vendor list
- * only checks job titles and People & Access, never project roles. Every verb
- * listed here mirrors what the migrations enforce in RLS / the RPCs.
+ * isn't tied to a project, so a project role's tick on it counts wherever the
+ * role is held (is_shared_tool, 0113). Every verb listed here mirrors what the
+ * migrations enforce in RLS / the RPCs.
  */
 export const procurementModule: ModuleDefinition = {
   id: "procurement",
@@ -28,7 +29,7 @@ export const procurementModule: ModuleDefinition = {
       label: "Procurement · Vendors",
       actions: ["read", "create", "update", "approve", "delete"],
       note: "Approve = re-status a decided vendor; the first approval is set on Approval flows",
-      homes: ["department", "company"],
+      homes: ["project", "department", "company"],
     },
     {
       id: "procurement.budget",

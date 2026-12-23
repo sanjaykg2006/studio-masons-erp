@@ -67,7 +67,7 @@ export const financeModule: ModuleDefinition = {
       id: "finance.settings",
       label: "Finance · Billing branches",
       actions: ["read", "manage"],
-      homes: ["department", "company"],
+      homes: ["project", "department", "company"],
     },
   ],
 };

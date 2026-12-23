@@ -39,7 +39,7 @@ export const inventoryModule: ModuleDefinition = {
       id: "inventory.asset",
       label: "Inventory · Company assets",
       actions: ["read", "create", "update", "delete"],
-      homes: ["department", "company"],
+      homes: ["project", "department", "company"],
     },
   ],
 };

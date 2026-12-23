@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeApproval } from "@/modules/finance/types";
+import { computeApproval, inr } from "@/modules/finance/types";
 import type { TaxLine } from "@/modules/finance/types";
 
 /**
@@ -118,5 +118,14 @@ describe("computeApproval — guards and rounding", () => {
     expect(c.baseSum).toBe(100000);
     expect(c.gstSum).toBe(18000);
     expect(c.payable).toBe(111000); // same as the single-line worked example
+  });
+});
+
+describe("inr", () => {
+  it("shows both paise digits, and none for whole rupees", () => {
+    expect(inr(23600.3)).toBe("₹23,600.30");
+    expect(inr(10000000)).toBe("₹1,00,00,000");
+    expect(inr(12345.67)).toBe("₹12,345.67");
+    expect(inr(0)).toBe("₹0");
   });
 });

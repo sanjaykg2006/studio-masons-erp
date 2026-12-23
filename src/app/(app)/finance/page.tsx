@@ -4,6 +4,7 @@ import { ArrowLeft, BarChart3, Building2, CheckSquare, Settings, Users } from "l
 
 import { can } from "@/core/rbac/can";
 import { getMyDepartments } from "@/modules/departments/data";
+import { canSeeFinanceReports } from "@/modules/finance/data";
 import { canSeeAllPettyCash, listPettyCashEntries } from "@/modules/pettycash/data";
 import { summarizePettyCash, todayInIndia } from "@/modules/pettycash/analytics";
 import { PettyCashSummaryPanel } from "@/modules/pettycash/components/pettycash-summary";
@@ -16,7 +17,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
  */
 export default async function FinancePage() {
   const [canReports, canSettings, myDepts, seesAllPettyCash] = await Promise.all([
-    can("finance.invoice", "read"),
+    canSeeFinanceReports(),
     can("finance.settings", "read"),
     getMyDepartments(),
     canSeeAllPettyCash(),

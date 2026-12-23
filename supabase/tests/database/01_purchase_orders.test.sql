@@ -1,7 +1,7 @@
 -- Purchase orders: generating, approving, releasing, receiving and cancelling.
 begin;
 \ir _helpers.psql
-select plan(27);
+select plan(37);
 
 -- ── Setup ────────────────────────────────────────────────────────────────────
 select tests.person('buyer', tests.role('T Buyer', array[
@@ -10,6 +10,8 @@ select tests.person('buyer', tests.role('T Buyer', array[
 select tests.person('finance', tests.role('T Finance', array['procurement.order:read']));
 select tests.person('director', tests.role('T Director', array[
   'procurement.order:read', 'procurement.order:approve']));
+select tests.person('both', tests.role('T Edit and approve', array[
+  'procurement.order:read', 'procurement.order:update', 'procurement.order:approve']));
 select tests.person('outsider', tests.role('T Outsider'));
 select tests.stages('order', array[
   (select role_id from public.profiles where id = tests.uid('finance')),
@@ -162,11 +164,64 @@ select public.record_receipt(pg_temp.v('po2'), null, '', tests.receive(tests.ord
 select public.request_order_cancel(pg_temp.v('po2'), 'Vendor stopped delivering');
 select throws_ok(format('select public.approve_order_cancel(%L)', pg_temp.v('po2')),
   'Not authorized to approve a cancellation (Director)', 'the buyer cannot approve their own cancellation request');
+select tests.login('both');
+select public.request_order_cancel(pg_temp.v('po2'), 'Vendor stopped delivering');
+select throws_ok(format('select public.approve_order_cancel(%L)', pg_temp.v('po2')),
+  'You can''t approve your own request', 'holding both ticks is not enough to cancel a PO alone');
+select ok(not (select can_approve_cancel from public.get_order(pg_temp.v('po2'))),
+          'the PO page does not offer it to them either');
 select tests.login('director');
 select public.approve_order_cancel(pg_temp.v('po2'));
 select tests.logout();
 select is(public.intent_line_open_qty(pg_temp.v('il2')), 7::numeric,
           'cancelling frees the 7 not yet delivered for a new vendor');
+
+-- ── Changing the numbers needs fresh approval ────────────────────────────────
+insert into t values ('il3', tests.intent_line(pg_temp.v('project'), pg_temp.v('line'), 10));
+insert into t values ('po3', tests.draft_po('buyer', pg_temp.v('il3'), pg_temp.v('vendor')));
+select is((select amount from public.approval_requests where flow_id = 'order' and item_id = pg_temp.v('po3')),
+          900::numeric, 'a new PO is sent for approval at its real total, not 0');
+select tests.approve('order', pg_temp.v('po3'), array['finance', 'director']);
+select tests.login('buyer');
+select public.release_order(pg_temp.v('po3'));
+select public.start_amendment(pg_temp.v('po3'), 'New price');
+select tests.logout();
+select tests.approve('order', pg_temp.v('po3'), array['finance']);
+select tests.login('buyer');
+select public.amend_order_line(tests.order_line(pg_temp.v('po3')), 10, 90);
+select tests.logout();
+select is((select current from public.approval_requests where flow_id = 'order' and item_id = pg_temp.v('po3')),
+          1, 'saving the same numbers keeps the sign-offs given');
+select tests.login('buyer');
+select public.amend_order_line(tests.order_line(pg_temp.v('po3')), 10, 95);
+select tests.logout();
+select is((select current from public.approval_requests where flow_id = 'order' and item_id = pg_temp.v('po3')),
+          0, 'a new rate sends the PO back to its first approval');
+select tests.approve('order', pg_temp.v('po3'), array['finance', 'director']);
+select tests.login('buyer');
+select public.amend_order_line(tests.order_line(pg_temp.v('po3')), 10, 500);
+select throws_ok(format('select public.release_order(%L)', pg_temp.v('po3')),
+  'This PO is still going through its approval stages',
+  'a fully signed-off PO cannot be repriced and released');
+select tests.logout();
+select is((select amount from public.approval_requests where flow_id = 'order' and item_id = pg_temp.v('po3')),
+          5000::numeric, 'approvers are asked about the new total');
+
+-- Finance approves, the amendment is cancelled, and a new one is opened.
+select tests.approve('order', pg_temp.v('po3'), array['finance']);
+select tests.login('buyer');
+select public.cancel_amendment(pg_temp.v('po3'));
+select tests.logout();
+select is((select rate from public.procurement_order_lines where order_id = pg_temp.v('po3')),
+          90::numeric, 'cancelling the amendment restores the original rate');
+select is((select count(*) from public.approval_requests
+            where flow_id = 'order' and item_id = pg_temp.v('po3') and status = 'pending'),
+          0::bigint, 'a cancelled amendment leaves nothing waiting for approval');
+select tests.login('buyer');
+select public.start_amendment(pg_temp.v('po3'), 'Second try');
+select tests.logout();
+select is((select current from public.approval_requests where flow_id = 'order' and item_id = pg_temp.v('po3')),
+          0, 'the next amendment starts from the first approval');
 
 select * from finish();
 rollback;

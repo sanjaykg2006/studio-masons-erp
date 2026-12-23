@@ -1,6 +1,7 @@
 import "server-only";
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { indiaDate } from "@/lib/india-time";
 
 /** Everything needed to render an approved brief as a document. */
 export type BriefPdfData = {
@@ -87,7 +88,7 @@ export async function renderBriefPdf(data: BriefPdfData): Promise<Uint8Array> {
     data.projectName,
     data.disciplineLabel,
     `Version ${data.versionNo}`,
-    data.approvedAt ? `Approved ${new Date(data.approvedAt).toLocaleDateString()}` : "Approved",
+    data.approvedAt ? `Approved ${indiaDate(data.approvedAt)}` : "Approved",
   ]
     .filter(Boolean)
     .join("  ·  ");

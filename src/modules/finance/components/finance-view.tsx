@@ -14,6 +14,7 @@ import type {
   PaymentSummary,
   RetentionRow,
 } from "@/modules/finance/types";
+import type { RejectionNote } from "@/modules/access/rejection-notes";
 import { InvoiceTab } from "@/modules/finance/components/invoice-tab";
 import { PaymentTab } from "@/modules/finance/components/payment-tab";
 import { RetentionTab } from "@/modules/finance/components/retention-tab";
@@ -33,6 +34,7 @@ export function FinanceView({
   orders,
   branches,
   approveSeed,
+  rejections,
   canCreate,
 }: {
   projectId: string;
@@ -43,6 +45,8 @@ export function FinanceView({
   orders: FinanceOrder[];
   branches: BillingBranch[];
   approveSeed: ApproveSeed;
+  /** Why an item was turned down, by kind and then item id. */
+  rejections: Record<"invoice" | "payment" | "retention" | "advance", Record<string, RejectionNote>>;
   canCreate: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("invoices");
@@ -98,13 +102,23 @@ export function FinanceView({
           invoices={invoices}
           orders={orders}
           approveSeed={approveSeed}
+          rejections={rejections.invoice}
           canCreate={canCreate}
         />
       )}
-      {tab === "payments" && <PaymentTab projectId={projectId} payments={payments} />}
-      {tab === "retention" && <RetentionTab projectId={projectId} retention={retention} />}
+      {tab === "payments" && (
+        <PaymentTab projectId={projectId} payments={payments} rejections={rejections.payment} />
+      )}
+      {tab === "retention" && (
+        <RetentionTab projectId={projectId} retention={retention} rejections={rejections.retention} />
+      )}
       {tab === "orders" && (
-        <OrderAdvanceTab projectId={projectId} orders={orders} branches={branches} />
+        <OrderAdvanceTab
+          projectId={projectId}
+          orders={orders}
+          branches={branches}
+          rejections={rejections.advance}
+        />
       )}
     </div>
   );

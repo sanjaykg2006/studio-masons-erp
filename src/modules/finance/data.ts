@@ -1,6 +1,8 @@
 import "server-only";
 
+import { can, canAnywhere } from "@/core/rbac/can";
 import { createClient } from "@/core/supabase/server";
+import { getMyDepartments } from "@/modules/departments/data";
 import type {
   BillingBranch,
   FinanceOrder,
@@ -62,6 +64,22 @@ export async function listBillingBranches(activeOnly = false): Promise<BillingBr
 }
 
 // ── Company-wide reports (Finance dashboard) ─────────────────────────────────
+
+/**
+ * Who may open the Finance reports: anyone with a company-wide invoice read, and
+ * the Finance team members whose project role reads invoices (Accounts). Project
+ * people outside Finance stay on their project's own Finance tab. The report
+ * functions only ever count projects the caller can read, so this opens the
+ * page, never extra data.
+ */
+export async function canSeeFinanceReports(): Promise<boolean> {
+  if (await can("finance.invoice", "read")) return true;
+  const [depts, readsInvoices] = await Promise.all([
+    getMyDepartments(),
+    canAnywhere("finance.invoice", "read"),
+  ]);
+  return readsInvoices && depts.some((d) => d.key === "finance");
+}
 
 export async function getFinanceSummary(): Promise<FinanceSummary> {
   const supabase = await createClient();

@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { inr, type BillingBranch, type FinanceOrder } from "@/modules/finance/types";
+import { RejectionLine } from "@/modules/access/components/rejection-note";
+import type { RejectionNote } from "@/modules/access/rejection-notes";
 import {
   decideAdvance,
   payPoAdvance,
@@ -22,10 +24,12 @@ export function OrderAdvanceTab({
   projectId,
   orders,
   branches,
+  rejections,
 }: {
   projectId: string;
   orders: FinanceOrder[];
   branches: BillingBranch[];
+  rejections: Record<string, RejectionNote>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -111,7 +115,10 @@ export function OrderAdvanceTab({
                                 </div>
                               </>
                             ) : (
-                              <span className="text-muted-foreground">none</span>
+                              <>
+                                <span className="text-muted-foreground">none</span>
+                                <RejectionLine note={rejections[o.id]} />
+                              </>
                             )}
                           </td>
                           <td className="py-2">

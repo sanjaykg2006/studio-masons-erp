@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/core/supabase/server";
+import { logAudit } from "@/modules/audit/log";
 import type { FolderCapability } from "@/modules/design/types";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -59,6 +60,12 @@ export async function setDeptRolePermission(
     p_grant: grant,
   });
   if (error) return fail(error.message);
+  const { data: role } = await supabase.from("roles").select("label").eq("id", roleId).maybeSingle();
+  await logAudit(
+    "permission.update",
+    `${grant ? "Granted" : "Revoked"} ${resource}:${action} on the project role "${role?.label ?? "unknown"}"`,
+    { departmentId: deptId, roleId, resource, action, grant }
+  );
   refresh(deptId);
   return ok;
 }

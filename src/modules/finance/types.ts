@@ -144,6 +144,8 @@ export type FinanceOrder = {
   po_number: string | null;
   vendor_id: string;
   vendor_name: string;
+  /** The vendor's GSTIN, to check a bill's GST type. */
+  vendor_gstin: string | null;
   status: string;
   po_total: number;
   acceptance_on_file: boolean;
@@ -152,6 +154,7 @@ export type FinanceOrder = {
   contract_end: string | null;
   billing_branch_id: string | null;
   billing_branch_name: string | null;
+  billing_branch_gstin: string | null;
   advance_requested: number | null;
   advance_tds_pct: number | null;
   advance_payable: number | null;
@@ -261,5 +264,10 @@ export function computeApproval(opts: {
 
 /** Rupee formatter used across the module. */
 export function inr(n: number): string {
-  return `₹${(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  // Whole rupees stay short (₹500); anything with paise shows both digits (₹500.50).
+  const v = Math.round((n ?? 0) * 100) / 100;
+  return `₹${v.toLocaleString("en-IN", {
+    minimumFractionDigits: Number.isInteger(v) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
 }

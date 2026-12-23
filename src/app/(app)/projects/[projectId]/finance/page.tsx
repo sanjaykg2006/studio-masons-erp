@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { createClient } from "@/core/supabase/server";
 import { requireProjectPermission, canOnProject } from "@/core/rbac/can";
+import { getRejectionNotes } from "@/modules/access/rejection-notes";
 import {
   getInvoice,
   getInvoiceLines,
@@ -39,6 +40,15 @@ export default async function ProjectFinancePage({
     canOnProject(projectId, "finance.invoice", "create"),
   ]);
 
+  // Why anything was turned down, so whoever raised it can put it right.
+  const notes = await Promise.all([
+    getRejectionNotes("invoice", invoices.filter((i) => i.status === "rejected").map((i) => i.id)),
+    getRejectionNotes("payment", payments.filter((p) => p.status === "rejected").map((p) => p.id)),
+    getRejectionNotes("retention_early", retention.filter((r) => !r.early_requested).map((r) => r.id)),
+    getRejectionNotes("advance", orders.filter((o) => !o.advance_requested).map((o) => o.id)),
+  ]);
+  const rejections = { invoice: notes[0], payment: notes[1], retention: notes[2], advance: notes[3] };
+
   // Preload the Accounts-booking seed (detail + lines) for invoices awaiting booking.
   const seedEntries = await Promise.all(
     invoices
@@ -62,6 +72,7 @@ export default async function ProjectFinancePage({
       orders={orders}
       branches={branches}
       approveSeed={approveSeed}
+      rejections={rejections}
       canCreate={canCreate}
     />
   );

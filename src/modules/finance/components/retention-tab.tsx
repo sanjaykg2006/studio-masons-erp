@@ -6,6 +6,8 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { inr, type RetentionRow } from "@/modules/finance/types";
+import { RejectionLine } from "@/modules/access/components/rejection-note";
+import type { RejectionNote } from "@/modules/access/rejection-notes";
 import {
   decideEarlyRetention,
   markRetentionPaid,
@@ -17,9 +19,11 @@ type Result = { ok: true } | { ok: false; error: string };
 export function RetentionTab({
   projectId,
   retention,
+  rejections,
 }: {
   projectId: string;
   retention: RetentionRow[];
+  rejections: Record<string, RejectionNote>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -37,7 +41,7 @@ export function RetentionTab({
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm">
         5% held on each invoice, released after 12 months. Accounts pays it when it matures;
-        early release needs a Director request and MD approval.
+        early release has to be requested and approved first.
       </p>
 
       {error && (
@@ -86,6 +90,7 @@ export function RetentionTab({
                         ) : (
                           <span className="text-muted-foreground text-[10px]">Held</span>
                         )}
+                        <RejectionLine note={rejections[r.id]} label="Early release turned down" />
                       </td>
                       <td className="py-2">
                         <div className="flex items-center justify-end gap-1">

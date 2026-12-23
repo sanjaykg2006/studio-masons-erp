@@ -6,6 +6,7 @@ import { Check, Plus, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   DESIGN_STAGES,
   DESIGN_STAGE_LABEL,
@@ -57,11 +58,7 @@ export function ChecklistEditor({
 
   return (
     <div className="space-y-5">
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {DESIGN_STAGES.map((stage) => {
         const stageSteps = steps

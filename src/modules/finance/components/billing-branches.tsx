@@ -7,6 +7,7 @@ import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import type { BillingBranch } from "@/modules/finance/types";
 import { saveBillingBranch, setBillingBranchActive } from "@/modules/finance/actions";
 
@@ -47,11 +48,7 @@ export function BillingBranches({
         </p>
       </div>
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {canManage && (
         <div>

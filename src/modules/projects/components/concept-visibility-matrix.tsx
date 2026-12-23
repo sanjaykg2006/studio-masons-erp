@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import { setConceptVisibility } from "@/modules/projects/actions";
 import type { ConceptVisibility } from "@/modules/projects/data";
 
@@ -68,7 +69,7 @@ export function ConceptVisibilityMatrix({ data }: { data: ConceptVisibility }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {error && <p className="text-destructive mb-2 text-sm">{error}</p>}
+        <ErrorNotice error={error} onDismiss={() => setError(null)} />
         <div className="overflow-x-auto">
           <table className="text-sm">
             <thead>

@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import { cn } from "@/lib/utils";
 import type { AccessResource } from "@/modules/access/components/permission-matrix";
 import { DEPARTMENT_HOME } from "@/modules/departments/home";
@@ -117,11 +118,7 @@ export function PeopleAccessView({
         </p>
       </div>
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       <div className="grid gap-6 md:grid-cols-[240px_1fr]">
         {/* People in this department -------------------------------------- */}

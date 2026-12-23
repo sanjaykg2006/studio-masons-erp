@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   INVOICE_STATUS_LABEL,
   MAX_TAX_LINES,
@@ -117,11 +118,7 @@ export function InvoiceTab({
         )}
       </div>
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {adding && canCreate && (
         <CreateInvoiceForm

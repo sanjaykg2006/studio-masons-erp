@@ -6,6 +6,7 @@ import { CheckCircle2, ChevronRight, FileDown, Paperclip, Stamp } from "lucide-r
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import type { OrderDetail, OrderLine } from "@/modules/procurement/types";
 import {
   DEFAULT_NOTES,
@@ -173,7 +174,7 @@ export function PoDocumentPanel({
         </div>
       </div>
 
-      {error && <p className="text-destructive mt-2 text-sm">{error}</p>}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {open && (
         <div className="mt-3 space-y-3 border-t pt-3">

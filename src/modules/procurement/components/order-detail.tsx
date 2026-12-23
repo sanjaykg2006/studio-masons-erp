@@ -18,6 +18,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   ORDER_STATUS_LABEL,
   VENDOR_TYPE_LABEL,
@@ -247,13 +248,7 @@ export function OrderDetailView({
 
       <RejectionNote note={rejection} label="Sign-off refused" />
 
-      {/* While receiving, the message shows beside Save receipt instead —
-          up here it is off-screen from the form. */}
-      {error && !receiving && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {/* Cancellation ------------------------------------------------------- */}
       {cancelRequested && (
@@ -676,11 +671,6 @@ export function OrderDetailView({
                   />
                 </label>
               </div>
-              {error && (
-                <p role="alert" className="text-destructive w-full text-sm">
-                  {error}
-                </p>
-              )}
               <Button size="sm" disabled={pending} onClick={submitReceipt}>
                 Save receipt
               </Button>

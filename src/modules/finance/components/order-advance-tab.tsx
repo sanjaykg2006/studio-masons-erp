@@ -7,6 +7,7 @@ import { Check, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import { inr, type BillingBranch, type FinanceOrder } from "@/modules/finance/types";
 import { RejectionLine } from "@/modules/access/components/rejection-note";
 import type { RejectionNote } from "@/modules/access/rejection-notes";
@@ -54,11 +55,7 @@ export function OrderAdvanceTab({
         requested → Director approves → Accounts pays. Paid advances are netted off invoices.
       </p>
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       <Card>
         <CardContent className="pt-6">

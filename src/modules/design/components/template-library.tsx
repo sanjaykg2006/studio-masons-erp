@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import { DISCIPLINE_LABEL, type Discipline } from "@/modules/design/types";
 import type { TemplateSummary } from "@/modules/design/data";
 import { createTemplate, deleteTemplate } from "@/modules/design/actions";
@@ -83,11 +84,7 @@ export function TemplateLibrary({
         <p className="text-muted-foreground">{description}</p>
       </div>
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       <Card>
         <CardContent className="pt-6">

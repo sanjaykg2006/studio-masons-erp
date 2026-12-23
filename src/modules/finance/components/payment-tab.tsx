@@ -7,6 +7,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   PAYMENT_STATUS_LABEL,
   PRIORITY_LABEL,
@@ -60,11 +61,7 @@ export function PaymentTab({
         A request to pay an approved invoice. Director approves, then Accounts marks it paid.
       </p>
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       <Card>
         <CardContent className="pt-6">

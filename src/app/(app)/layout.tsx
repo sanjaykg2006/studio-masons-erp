@@ -10,6 +10,7 @@ import {
 } from "@/core/rbac/permissions";
 import { permissionKey } from "@/core/rbac/types";
 import { AppShell } from "@/components/layout/app-shell";
+import { getMyApprovalsNav } from "@/modules/approvals/data";
 
 /**
  * Layout for every route in the (app) group. requireUser() guarantees an
@@ -23,12 +24,13 @@ export default async function AppLayout({
   children: ReactNode;
 }) {
   const user = await requireUser();
-  const [perms, projectAccess, designAccess, designTeam, anyDept] = await Promise.all([
+  const [perms, projectAccess, designAccess, designTeam, anyDept, approvals] = await Promise.all([
     getPermissions(),
     hasProjectAccess(),
     hasDesignAccess(),
     hasDesignTeamAccess(),
     hasAnyDepartment(),
+    getMyApprovalsNav(),
   ]);
   const permissions = [...perms];
   // Nav hints (cosmetic): some links aren't tied to a real permission grant.
@@ -51,8 +53,14 @@ export default async function AppLayout({
     const key = permissionKey("department.workspace", "read");
     if (!permissions.includes(key)) permissions.push(key);
   }
+  //  - anyone who holds an approval stage gets the "Waiting for you" link.
+  if (approvals.isApprover) permissions.push(permissionKey("approvals.mine", "read"));
   return (
-    <AppShell user={user} permissions={permissions}>
+    <AppShell
+      user={user}
+      permissions={permissions}
+      navCounts={{ approvals: approvals.waiting }}
+    >
       {children}
     </AppShell>
   );

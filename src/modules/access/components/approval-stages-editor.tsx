@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   APPROVERS,
   APPROVER_LABEL,
@@ -89,11 +90,7 @@ export function ApprovalStagesEditor({
         </p>
       </div>
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {flow.stages.length === 0 && (
         <p className="text-muted-foreground text-sm">

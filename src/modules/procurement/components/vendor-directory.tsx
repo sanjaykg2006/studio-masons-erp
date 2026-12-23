@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   VENDOR_STATUS_LABEL,
   VENDOR_TYPE_LABEL,
@@ -129,11 +130,7 @@ export function VendorDirectory({
         )}
       </div>
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {adding && canCreate && (
         <VendorForm

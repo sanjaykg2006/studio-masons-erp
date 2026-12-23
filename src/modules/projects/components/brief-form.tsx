@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import type { RevisionState } from "@/modules/projects/data";
 // The questionnaire tree type comes from the Design template library the brief is built on.
 import type { TemplateTree } from "@/modules/design/data";
@@ -225,11 +226,7 @@ export function BriefForm({
 
       <RejectionNote note={rejection} label="Sent back for changes" />
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {tree.sections.map((section) => (
         <Card key={section.id}>

@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import { cn } from "@/lib/utils";
 import {
   decideChangeRequest,
@@ -70,11 +71,7 @@ export function ChangeRequestsCard({
         )}
       </CardHeader>
       <CardContent className="space-y-4">
-        {error && (
-          <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-            {error}
-          </div>
-        )}
+        <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
         {open && canRaise && (
           <form

@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import type { Action } from "@/core/rbac/types";
 import { dashboardModule } from "@/modules/dashboard";
 import { accessModule } from "@/modules/access";
+import { approvalsModule } from "@/modules/approvals";
 import { auditModule } from "@/modules/audit";
 import { errorLogModule } from "@/modules/errorlog";
 import { projectsModule } from "@/modules/projects";
@@ -153,6 +154,7 @@ export function projectLinkModules(): { module: ModuleDefinition; resources: Mod
  */
 export const modules: ModuleDefinition[] = [
   dashboardModule,
+  approvalsModule,
   projectsModule,
   designModule,
   procurementModule,

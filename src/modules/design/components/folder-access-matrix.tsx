@@ -11,6 +11,7 @@ import {
   type DesignFolderType,
   type FolderCapability,
 } from "@/modules/design/types";
+import { ErrorNotice } from "@/components/ui/error-notice";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -56,11 +57,7 @@ export function FolderAccessMatrix({
 
   return (
     <div className="space-y-3">
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
       <p className="text-muted-foreground text-sm">
         Click a cell to cycle: <span className="font-medium">— → View → Edit → Approve</span>.
         Approve includes edit and view; edit includes view. Empty means no access.

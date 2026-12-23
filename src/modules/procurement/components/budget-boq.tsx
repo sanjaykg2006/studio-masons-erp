@@ -12,6 +12,7 @@ import type { ApprovalState } from "@/modules/projects/data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   BUDGET_STATUS_LABEL,
   type BudgetLine,
@@ -206,11 +207,7 @@ export function BudgetBoq({
       )}
       <RejectionNote note={rejection} label="Sent back" />
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {!current ? (
         <Card>

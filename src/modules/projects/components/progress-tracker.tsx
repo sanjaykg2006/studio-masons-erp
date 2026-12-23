@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   addProjectStep,
   deleteProjectStep,
@@ -85,11 +86,7 @@ export function ProgressTracker({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {error && (
-          <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-            {error}
-          </div>
-        )}
+        <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
         {/* Overall + current-stage headline bars ----------------------------- */}
         <div className="grid gap-4 sm:grid-cols-2">

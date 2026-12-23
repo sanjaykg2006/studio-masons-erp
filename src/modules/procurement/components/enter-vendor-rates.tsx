@@ -16,6 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import { VENDOR_TYPE_LABEL, type OpenIntentLine, type Vendor } from "@/modules/procurement/types";
 import { generateOrdersFromIntent } from "@/modules/procurement/order-actions";
 
@@ -107,11 +108,7 @@ export function EnterVendorRates({
         </p>
       </div>
 
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {!approved ? (
         <p className="text-muted-foreground text-sm">This intent hasn&apos;t been approved yet.</p>

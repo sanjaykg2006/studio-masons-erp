@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import type { BudgetImportReconcile, BudgetImportPreview } from "@/modules/procurement/types";
 import { commitBudgetImport, previewBudgetImport } from "@/modules/procurement/import-actions";
 
@@ -96,11 +97,7 @@ export function BudgetImport({ projectId }: { projectId: string }) {
 
       {(error || preview) && (
         <CardContent className="space-y-3">
-          {error && (
-            <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-              {error}
-            </div>
-          )}
+          <ErrorNotice error={error} onDismiss={() => setError(null)} />
           {preview && (
             <>
               {preview.warnings.map((w, i) => (

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { navModules, type ModuleDefinition } from "@/core/modules/registry";
 import { usePermissions } from "@/core/rbac/can-client";
+import { useNavCounts } from "@/components/layout/nav-counts";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const can = usePermissions();
+  const counts = useNavCounts();
   const visibleModules = navModules.filter((m: ModuleDefinition) => {
     if (m.requires) return can(m.requires.resource, m.requires.action);
     if (m.actions?.includes("read")) return can(m.id, "read");
@@ -61,6 +63,11 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             >
               <Icon className="size-4" />
               {m.label}
+              {counts[m.id] > 0 && (
+                <span className="bg-primary text-primary-foreground ml-auto rounded-full px-2 py-0.5 text-xs tabular-nums">
+                  {counts[m.id]}
+                </span>
+              )}
             </Link>
           );
         })}

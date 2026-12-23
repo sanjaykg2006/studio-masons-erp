@@ -7,6 +7,7 @@ import { ChevronDown, ChevronUp, Lock, Plus, Trash2 } from "lucide-react";
 import { ACTIONS, ACTION_LABEL, type Action } from "@/core/rbac/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import { cn } from "@/lib/utils";
 import type { ProjectRoleRow } from "@/modules/design/data";
 
@@ -71,11 +72,7 @@ export function ProjectRolesEditor({
 
   return (
     <div className="space-y-4">
-      {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-2 text-sm">
-          {error}
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       <div className="grid gap-6 md:grid-cols-[220px_1fr]">
         {/* Roles list ---------------------------------------------------- */}

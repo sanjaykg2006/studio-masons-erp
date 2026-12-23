@@ -4,7 +4,7 @@
 -- locks themselves are checked against the test ERP.)
 begin;
 \ir _helpers.psql
-select plan(18);
+select plan(20);
 
 select tests.person('buyer', tests.role('T Buyer', array[
   'project:read', 'procurement.order:read', 'procurement.order:issue', 'procurement.order:update',
@@ -75,6 +75,21 @@ select throws_like(format('update public.projects set status = ''brief_approved'
                    '%through its approval%', 'a project cannot skip its brief approval');
 select lives_ok(format('update public.projects set status = ''brief_in_progress'' where id = %L and status = ''draft''', pg_temp.v('project')), 'starting its brief still works');
 select lives_ok(format('update public.projects set name = ''Tower B'' where id = %L', pg_temp.v('project')), 'and so does renaming it');
+select tests.logout();
+
+-- ── An administrator's late click (0115) ─────────────────────────────────────
+select tests.person('second', tests.role('T Second'));
+select tests.person('admin', tests.role('T Admin', array['*:read', '*:update']));
+select tests.stages('vendor', array[pg_temp.role_of('approver'), pg_temp.role_of('second')]);
+insert into public.procurement_vendors (name, created_by) values ('Two Step Co', tests.uid('buyer'));
+insert into t select 'twostep', id from public.procurement_vendors where name = 'Two Step Co';
+select tests.approve('vendor', pg_temp.v('twostep'), array['approver']);
+select tests.login('admin');
+select throws_like(format('select public.approval_decide(%L, true, null)', tests.request('vendor', pg_temp.v('twostep'))),
+                   '%just moved on%', 'an administrator clicking right after the approver is asked to refresh');
+select tests.login('second');
+select lives_ok(format('select public.approval_decide(%L, true, null)', tests.request('vendor', pg_temp.v('twostep'))),
+                'the next stage''s own approver is not held up');
 select tests.logout();
 
 select * from finish();

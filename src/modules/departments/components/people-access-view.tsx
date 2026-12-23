@@ -312,8 +312,9 @@ export function PeopleAccessView({
                     What they can do in {department.label}
                   </p>
                   <p className="text-muted-foreground text-xs">
-                    The lead can always do all of this. Only the lead can hand out
-                    Settings or People &amp; Access.
+                    The lead always has Tasks, Settings and People &amp; Access, and
+                    only the lead can hand out the last two. Anything else is ticked
+                    for the lead too.
                     {resources.some((r) => r.id === "access") &&
                       " Only a full-access Administrator can hand out Access Control — it lets the holder change anyone's access, their own included."}
                   </p>

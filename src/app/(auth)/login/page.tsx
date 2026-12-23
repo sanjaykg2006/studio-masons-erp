@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { getUser } from "@/core/auth/get-user";
+import { safePath } from "@/core/auth/safe-path";
 import {
   Card,
   CardContent,
@@ -20,8 +21,7 @@ export default async function LoginPage({
   if (user) redirect("/dashboard");
 
   const { redirectTo } = await searchParams;
-  const safeRedirect =
-    redirectTo && redirectTo.startsWith("/") ? redirectTo : "/dashboard";
+  const safeRedirect = safePath(redirectTo);
 
   return (
     <div className="bg-muted/40 flex min-h-screen items-center justify-center p-4">

@@ -166,7 +166,7 @@ export const APPROVAL_FLOWS: ApprovalFlow[] = [
         resource: "procurement.order",
         action: "manage",
         optional: true,
-        rule: "Only when the PO is over budget.",
+        rule: "Only when the PO goes over a budgeted quantity or rate.",
       },
       { label: "Release the PO", resource: "procurement.order", action: "issue" },
     ],

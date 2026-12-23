@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 
 import { createClient } from "@/core/supabase/server";
 import { env } from "@/core/config/env";
+import { safePath } from "@/core/auth/safe-path";
 import type { AuthResult } from "@/core/auth/types";
 
 /** Build an absolute URL for auth redirects (env override, else request host). */
@@ -24,7 +25,7 @@ export async function signIn(
 ): Promise<AuthResult> {
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
-  const redirectTo = String(formData.get("redirectTo") ?? "/dashboard");
+  const redirectTo = safePath(String(formData.get("redirectTo") ?? ""));
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -32,7 +33,7 @@ export async function signIn(
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/", "layout");
-  redirect(redirectTo || "/dashboard");
+  redirect(redirectTo);
 }
 
 /**
@@ -54,6 +55,29 @@ export async function signInWithMagicLink(
       shouldCreateUser: false,
       emailRedirectTo: `${await siteOrigin()}/auth/callback`,
     },
+  });
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+/**
+ * "Forgot password?" — email a link that leads to /set-password.
+ *
+ * The answer is the same whether or not the account exists, so the login page
+ * can't be used to find out who has one. A real failure (too many requests, no
+ * mail service) is still shown.
+ */
+export async function requestPasswordReset(
+  _prev: AuthResult | null,
+  formData: FormData
+): Promise<AuthResult> {
+  const email = String(formData.get("email") ?? "").trim();
+  if (!email) return { ok: false, error: "Enter your email address." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${await siteOrigin()}/auth/callback?next=/set-password`,
   });
 
   if (error) return { ok: false, error: error.message };

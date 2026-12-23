@@ -4,7 +4,7 @@
 -- locks themselves are checked against the test ERP.)
 begin;
 \ir _helpers.psql
-select plan(20);
+select plan(25);
 
 select tests.person('buyer', tests.role('T Buyer', array[
   'project:read', 'procurement.order:read', 'procurement.order:issue', 'procurement.order:update',
@@ -39,6 +39,21 @@ select lives_ok(format('select public.senior_bypass_order(%L)', pg_temp.v('po'))
 select tests.login('buyer');
 select lives_ok(format('select public.release_order(%L)', pg_temp.v('po')), 'and then it can be released');
 
+-- ── A dearer rate (0116) ─────────────────────────────────────────────────────
+select tests.logout();
+insert into t values ('line2', tests.budget_line(pg_temp.v('project'), 10, 100));
+insert into t values ('dear', tests.draft_po('buyer', tests.intent_line(pg_temp.v('project'), pg_temp.v('line2'), 2), pg_temp.v('vendor'), 101));
+insert into t values ('same', tests.draft_po('buyer', tests.intent_line(pg_temp.v('project'), pg_temp.v('line2'), 2), pg_temp.v('vendor'), 100));
+select is(public.order_over_budget_by(pg_temp.v('dear')), 'rate', 'a rate above the budget counts as over budget');
+select is(public.order_over_budget_by(pg_temp.v('same')), null, 'the budgeted rate does not');
+select tests.approve('order', pg_temp.v('dear'), array['approver']);
+select tests.login('buyer');
+select throws_like(format('select public.release_order(%L)', pg_temp.v('dear')), '%over budget%', 'the dearer PO waits for the senior sign-off');
+select tests.login('senior');
+select lives_ok(format('select public.senior_bypass_order(%L)', pg_temp.v('dear')), 'the senior clears it');
+select tests.login('buyer');
+select lives_ok(format('select public.release_order(%L)', pg_temp.v('dear')), 'and then it is released');
+
 -- ── Advances ─────────────────────────────────────────────────────────────────
 select tests.login('pm');
 select lives_ok(format('select public.request_po_advance(%L, 100, 0)', pg_temp.v('po')), 'an advance is requested');
@@ -63,9 +78,9 @@ select throws_like('insert into public.procurement_vendors (name, status) values
 select lives_ok(format('update public.procurement_vendors set trade = ''Steel'' where id = %L', pg_temp.v('waiting')), 'editing its details still works');
 select lives_ok('insert into public.procurement_vendors (name) values (''Honest'')', 'and so does adding one');
 select tests.logout();
-insert into public.procurement_budgets (project_id, version_no, status) values (pg_temp.v('project'), 2, 'draft');
+insert into public.procurement_budgets (project_id, version_no, status) values (pg_temp.v('project'), 9, 'draft');
 select tests.login('buyer');
-select throws_like(format('update public.procurement_budgets set status = ''released'' where project_id = %L and version_no = 2', pg_temp.v('project')),
+select throws_like(format('update public.procurement_budgets set status = ''released'' where project_id = %L and version_no = 9', pg_temp.v('project')),
                    '%through its approval%', 'a budget cannot be released by hand');
 select tests.login('pm');
 select throws_like(format('insert into public.project_change_requests (project_id, title, status) values (%L, ''x'', ''approved'')', pg_temp.v('project')),

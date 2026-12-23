@@ -11,9 +11,9 @@ import {
 import { SetPasswordForm } from "./set-password-form";
 
 /**
- * Where an invited person lands after clicking their invite link.
+ * Where someone lands after clicking their invite or "Forgot password?" link.
  *
- * The link already signed them in (that is how Supabase invites work), so this
+ * The link already signed them in (that is how Supabase links work), so this
  * page is reached WITH a session — it just gives them a password of their own
  * so they aren't dependent on magic links from here on. Anyone arriving without
  * a session has no account to set a password for, so they go to /login.
@@ -30,8 +30,8 @@ export default async function SetPasswordPage() {
             Studio-<span className="text-primary">Masons</span> ERP
           </CardTitle>
           <CardDescription>
-            Welcome{user.email ? `, ${user.email}` : ""} — choose a password to
-            finish setting up your account.
+            Choose a password{user.email ? ` for ${user.email}` : ""}. You&apos;ll
+            use it to sign in from now on.
           </CardDescription>
         </CardHeader>
         <CardContent>

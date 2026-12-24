@@ -146,6 +146,18 @@ returns uuid language sql stable security definer as $$
   select intent_id from public.procurement_intent_lines where id = p_intent_line
 $$;
 
+-- A billing branch in Karnataka (state 29), made once.
+create function tests.branch()
+returns uuid language plpgsql security definer as $$
+declare v uuid;
+begin
+  select id into v from public.billing_branches where name = 'Test branch';
+  if v is null then
+    insert into public.billing_branches (name, gstin) values ('Test branch', '29AAAAA0000A1Z5') returning id into v;
+  end if;
+  return v;
+end $$;
+
 -- The draft PO generated for one intent line, raised as p_key (who must be
 -- allowed to issue POs). Returns the PO.
 create function tests.draft_po(p_key text, p_intent_line uuid, p_vendor uuid, p_rate numeric default 90)
@@ -155,8 +167,9 @@ begin
   perform tests.login(p_key);
   perform public.create_orders_from_intent(
     v_intent,
-    jsonb_build_array(jsonb_build_object('intent_line_id', p_intent_line, 'vendor_id', p_vendor, 'rate', p_rate)),
-    jsonb_build_array(jsonb_build_object('vendor_id', p_vendor, 'support_file', 'test/support.pdf')));
+    jsonb_build_array(jsonb_build_object('intent_line_id', p_intent_line, 'vendor_id', p_vendor, 'rate', p_rate, 'gst_pct', 18)),
+    jsonb_build_array(jsonb_build_object('vendor_id', p_vendor, 'support_file', 'test/support.pdf')),
+    tests.branch());
   perform tests.logout();
   select id into v_order from public.procurement_orders
   where intent_id = v_intent and vendor_id = p_vendor and status = 'draft'

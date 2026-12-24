@@ -7,6 +7,7 @@ import {
   listApprovedVendors,
   listIntentOpenLines,
 } from "@/modules/procurement/intent-data";
+import { listBillingBranches } from "@/modules/finance/data";
 import { EnterVendorRates } from "@/modules/procurement/components/enter-vendor-rates";
 
 /** Enter the chosen vendor's rate per line on an approved intent, then generate
@@ -30,9 +31,10 @@ export default async function EnterVendorRatesPage({
   const intent = await getIntentForOrder(projectId, intentId);
   if (!intent) notFound();
 
-  const [openLines, vendors] = await Promise.all([
+  const [openLines, vendors, branches] = await Promise.all([
     listIntentOpenLines(intentId),
     listApprovedVendors(),
+    listBillingBranches(true),
   ]);
 
   return (
@@ -43,6 +45,7 @@ export default async function EnterVendorRatesPage({
       approved={intent.status === "approved"}
       openLines={openLines}
       vendors={vendors}
+      branches={branches}
     />
   );
 }

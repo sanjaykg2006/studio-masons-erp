@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Boxes, CheckSquare, Settings, ShoppingCart, Users } from "lucide-react";
+import { ArrowLeft, Boxes, CheckSquare, ListOrdered, Settings, ShoppingCart, Users } from "lucide-react";
 
-import { can } from "@/core/rbac/can";
+import { can, canAnywhere } from "@/core/rbac/can";
 import { getMyDepartments } from "@/modules/departments/data";
 import {
   Card,
@@ -18,9 +18,10 @@ import {
  * (budget, intents, orders) is reached from each project.
  */
 export default async function ProcurementPage() {
-  const [canVendors, canAssets, myDepts] = await Promise.all([
+  const [canVendors, canAssets, canOrders, myDepts] = await Promise.all([
     can("procurement.vendor", "read"),
     can("inventory.asset", "read"),
+    canAnywhere("procurement.order", "read"),
     getMyDepartments(),
   ]);
   const dept = myDepts.find((d) => d.key === "procurement");
@@ -80,6 +81,20 @@ export default async function ProcurementPage() {
                 </CardTitle>
                 <CardDescription>
                   The company&apos;s suppliers, subcontractors and service providers.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+        )}
+        {canOrders && (
+          <Link href="/procurement/tracker">
+            <Card className="hover:bg-accent/50 transition-colors">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ListOrdered className="size-4" /> PO tracker
+                </CardTitle>
+                <CardDescription>
+                  Every purchase order in number order, across all projects.
                 </CardDescription>
               </CardHeader>
             </Card>

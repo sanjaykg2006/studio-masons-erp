@@ -18,6 +18,8 @@ import {
 } from "@/components/ui/card";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { VENDOR_TYPE_LABEL, type OpenIntentLine, type Vendor } from "@/modules/procurement/types";
+import { DEFAULT_GST_PCT, poGst } from "@/modules/procurement/po-gst";
+import type { BillingBranch } from "@/modules/finance/types";
 import { generateOrdersFromIntent } from "@/modules/procurement/order-actions";
 
 const field = "border-input bg-background h-9 rounded-md border px-2 text-sm";
@@ -34,6 +36,7 @@ export function EnterVendorRates({
   approved,
   openLines,
   vendors,
+  branches,
 }: {
   projectId: string;
   intentId: string;
@@ -41,6 +44,8 @@ export function EnterVendorRates({
   approved: boolean;
   openLines: OpenIntentLine[];
   vendors: Vendor[];
+  /** Finance's active billing branches. */
+  branches: BillingBranch[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -49,6 +54,9 @@ export function EnterVendorRates({
   // Vendor chosen per package; rate typed per line; one supporting file per vendor.
   const [vendorByPkg, setVendorByPkg] = useState<Record<string, string>>({});
   const [rateByLine, setRateByLine] = useState<Record<string, number>>({});
+  const [gstByLine, setGstByLine] = useState<Record<string, number>>({});
+  // The only branch there is needs no choosing.
+  const [branchId, setBranchId] = useState(branches.length === 1 ? branches[0].id : "");
   const [fileByVendor, setFileByVendor] = useState<Record<string, File>>({});
 
   const packages = useMemo<PackageGroup[]>(() => {
@@ -62,13 +70,27 @@ export function EnterVendorRates({
 
   const vendorName = (id: string) => vendors.find((v) => v.id === id)?.name ?? "Vendor";
 
-  // A package is ready when it has a vendor and every line has a rate above zero.
+  const gstOf = (l: OpenIntentLine) => gstByLine[l.intent_line_id] ?? DEFAULT_GST_PCT;
+  const gstOk = (n: number) => n >= 0 && n <= 100;
+
+  // A package is ready when it has a vendor and every line has a rate above zero and a GST %.
   const isPkgReady = (pkg: PackageGroup) =>
-    !!vendorByPkg[pkg.id] && pkg.lines.every((l) => (rateByLine[l.intent_line_id] ?? 0) > 0);
+    !!vendorByPkg[pkg.id] && pkg.lines.every((l) => (rateByLine[l.intent_line_id] ?? 0) > 0 && gstOk(gstOf(l)));
   const readyPackages = packages.filter(isPkgReady);
   const readyVendorIds = [...new Set(readyPackages.map((p) => vendorByPkg[p.id]))];
   const missingDoc = readyVendorIds.filter((v) => !fileByVendor[v]);
-  const canGenerate = readyPackages.length > 0 && missingDoc.length === 0;
+  const canGenerate = readyPackages.length > 0 && missingDoc.length === 0 && !!branchId;
+
+  const branchGstin = branches.find((b) => b.id === branchId)?.gstin;
+  const totalsFor = (vendorId: string) =>
+    poGst(
+      readyPackages
+        .filter((p) => vendorByPkg[p.id] === vendorId)
+        .flatMap((p) => p.lines)
+        .map((l) => ({ amount: l.open_qty * (rateByLine[l.intent_line_id] ?? 0), gst_pct: gstOf(l) })),
+      vendors.find((v) => v.id === vendorId)?.gst,
+      branchGstin
+    );
 
   const submit = () => {
     const lines = readyPackages.flatMap((pkg) =>
@@ -76,9 +98,11 @@ export function EnterVendorRates({
         intent_line_id: l.intent_line_id,
         vendor_id: vendorByPkg[pkg.id],
         rate: rateByLine[l.intent_line_id] ?? 0,
+        gst_pct: gstOf(l),
       }))
     );
     const fd = new FormData();
+    fd.append("branch", branchId);
     fd.append("lines", JSON.stringify(lines));
     for (const v of readyVendorIds) fd.append(`doc_${v}`, fileByVendor[v]);
 
@@ -102,8 +126,8 @@ export function EnterVendorRates({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Enter vendor rates</h1>
         <p className="text-muted-foreground">
-          {projectName} · Pick a vendor for each package and type its rate for every
-          line. Attach a supporting document per vendor. Generating creates one
+          {projectName} · Pick a vendor for each package and type its rate and GST % for
+          every line. Attach a supporting document per vendor. Generating creates one
           purchase order per vendor.
         </p>
       </div>
@@ -118,6 +142,37 @@ export function EnterVendorRates({
         </p>
       ) : (
         <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Billing branch</CardTitle>
+              <CardDescription>
+                Our branch the vendor bills. A vendor in the same state charges CGST and SGST; a vendor
+                in another state charges IGST.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {branches.length === 0 ? (
+                <p className="text-destructive text-sm">
+                  No billing branch has been set up. Ask Finance to add one before you raise a PO.
+                </p>
+              ) : (
+                <select
+                  className={cn(field, "w-full sm:w-72")}
+                  value={branchId}
+                  onChange={(e) => setBranchId(e.target.value)}
+                  aria-label="Billing branch"
+                >
+                  <option value="">Choose a branch</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </CardContent>
+          </Card>
+
           {packages.map((pkg) => {
             const vendorId = vendorByPkg[pkg.id] ?? "";
             const vendor = vendors.find((v) => v.id === vendorId);
@@ -164,6 +219,7 @@ export function EnterVendorRates({
                           <th className="w-28 py-1 text-right font-medium">Budget Amount</th>
                           <th className="w-28 py-1 text-right font-medium">Vendor Rate</th>
                           <th className="w-28 py-1 text-right font-medium">Vendor Amount</th>
+                          <th className="w-20 py-1 pl-3 text-right font-medium">GST %</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -202,6 +258,19 @@ export function EnterVendorRates({
                               <td className={cn("py-1 text-right", over && "text-red-600 dark:text-red-400")}>
                                 {fmt(vendorAmt)}
                               </td>
+                              <td className="py-1 pl-3">
+                                <Input
+                                  type="number"
+                                  value={Number.isNaN(gstOf(l)) ? "" : gstOf(l)}
+                                  min={0}
+                                  max={100}
+                                  onChange={(e) =>
+                                    setGstByLine((m) => ({ ...m, [l.intent_line_id]: e.target.valueAsNumber }))
+                                  }
+                                  className="h-8 text-right"
+                                  aria-label={`GST % ${l.description}`}
+                                />
+                              </td>
                             </tr>
                           );
                         })}
@@ -212,6 +281,46 @@ export function EnterVendorRates({
               </Card>
             );
           })}
+
+          {readyVendorIds.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Order totals</CardTitle>
+                <CardDescription>One purchase order per vendor, with its GST.</CardDescription>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-muted-foreground border-b text-left text-xs">
+                      <th className="py-1 font-medium">Vendor</th>
+                      {["Base amount", "CGST", "SGST", "IGST", "Total with GST"].map((h) => (
+                        <th key={h} className="py-1 pl-3 text-right font-medium">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {readyVendorIds.map((v) => {
+                      const g = totalsFor(v);
+                      return (
+                        <tr key={v} className="border-b last:border-0">
+                          <td className="py-1">{vendorName(v)}</td>
+                          <td className="py-1 pl-3 text-right">{fmt(g.base)}</td>
+                          {[g.cgst, g.sgst, g.igst].map((n, i) => (
+                            <td key={i} className="py-1 pl-3 text-right">
+                              {n ? fmt(n) : "—"}
+                            </td>
+                          ))}
+                          <td className="py-1 pl-3 text-right font-medium">{fmt(g.base + g.tax)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Supporting documents — one per vendor being ordered from ------------ */}
           {readyVendorIds.length > 0 && (
@@ -248,7 +357,9 @@ export function EnterVendorRates({
               title={
                 canGenerate
                   ? undefined
-                  : "Pick a vendor and rates for at least one package, and attach each vendor's document"
+                  : !branchId
+                    ? "Choose the billing branch"
+                    : "Pick a vendor and rates for at least one package, and attach each vendor's document"
               }
               onClick={submit}
             >

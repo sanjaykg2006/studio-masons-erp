@@ -4,7 +4,7 @@
 import ExcelJS from "exceljs";
 
 import { indiaDate, indiaDateTime } from "@/lib/india-time";
-import { ORDER_STATUS_LABEL, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
+import { ORDER_STATUS_LABEL, orderProgress, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
 
 /** A row from project_released_orders. */
 export type ReleasedOrder = {
@@ -209,7 +209,10 @@ export async function buildTrackerWorkbook(
       { header: "IGST", width: 14, money: true },
       { header: "Total with GST", width: 17, money: true },
       { header: "Goods received (before GST)", width: 17, money: true },
+      { header: "Invoiced (before GST)", width: 17, money: true },
       { header: "Status", width: 12 },
+      { header: "Goods", width: 20 },
+      { header: "Invoices", width: 16 },
       { header: "Waiting for", width: 20 },
       { header: "Released on", width: 13 },
       { header: "Latest remark", width: 50 },
@@ -228,7 +231,10 @@ export async function buildTrackerWorkbook(
       o.gst_kind ? o.igst : null,
       o.base + o.tax,
       o.received,
+      o.invoiced,
       ORDER_STATUS_LABEL[o.status],
+      o.issued_at ? orderProgress(o).goods : "",
+      o.issued_at ? orderProgress(o).invoice : "",
       o.stage_label ?? "",
       o.issued_at ? indiaDate(o.issued_at) : "",
       o.last_remark ?? "",

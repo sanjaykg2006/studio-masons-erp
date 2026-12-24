@@ -22,7 +22,9 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   ORDER_STATUS_LABEL,
   VENDOR_TYPE_LABEL,
+  orderProgress,
   type OrderDetail,
+  type OrderInvoice,
   type OrderLine,
   type OrderStatus,
 } from "@/modules/procurement/types";
@@ -82,8 +84,8 @@ export function OrderDetailView({
   branches: BillingBranch[];
   /** Every goods receipt recorded against this PO, newest first. */
   receipts: OrderReceipt[];
-  /** Invoices already booked against this PO, for the receipt picker. */
-  invoices: { id: string; label: string; vendor_invoice_date: string }[];
+  /** Invoices entered against this PO: the receipt picker, and how much is booked. */
+  invoices: OrderInvoice[];
   /** Why sign-off was last refused, while it stands refused. */
   rejection?: Rejection;
 }) {
@@ -222,6 +224,17 @@ export function OrderDetailView({
   const qtyOf = (l: OrderLine) => (amendable ? editOf(l).qty : l.qty_ordered);
   const rateOf = (l: OrderLine) => (amendable ? editOf(l).rate : l.rate);
   const vendorTotal = lines.reduce((s, l) => s + qtyOf(l) * rateOf(l), 0);
+  // What a released PO still needs before it closes (0125).
+  const goodsDone = lines.every((l) => l.qty_received >= l.qty_ordered);
+  const poValue = lines.reduce((s, l) => s + l.amount, 0);
+  const invoiced = invoices.filter((i) => i.status === "approved").reduce((s, i) => s + i.base, 0);
+  const progress = orderProgress({
+    received: lines.reduce((s, l) => s + l.qty_received, 0),
+    invoiced,
+    goods_done: goodsDone,
+    invoice_done: invoiced >= poValue - 1 && (invoiced > 0 || poValue === 0),
+  });
+
   // The GST rate can also be put right on a draft, before anything is released.
   const gstEditable = isEditable && order.can_amend;
   const gstOf = (l: OrderLine) => (gstEditable ? (gstEdits[l.id] ?? l.gst_pct) : l.gst_pct);
@@ -263,6 +276,11 @@ export function OrderDetailView({
               {ORDER_STATUS_LABEL[order.status]}
             </span>
             {order.version_no > 1 && <span>v{order.version_no}</span>}
+            {order.status === "issued" && (
+              <span>
+                {progress.goods} · {progress.invoice} ({fmt(invoiced)} of {fmt(poValue)} before GST)
+              </span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -271,7 +289,7 @@ export function OrderDetailView({
               Amend
             </Button>
           )}
-          {order.status === "issued" && order.can_cancel && !cancelRequested && (
+          {order.status === "issued" && order.can_cancel && !goodsDone && !cancelRequested && (
             <Button size="sm" variant="outline" disabled={pending} onClick={requestCancel}>
               Request cancellation
             </Button>
@@ -528,7 +546,7 @@ export function OrderDetailView({
               {branch ? `Billed to ${branch.name}.` : "No billing branch chosen yet, so GST can't be split."}
             </CardDescription>
           </div>
-          {order.status === "issued" && order.can_receive && !receiving && (
+          {order.status === "issued" && order.can_receive && !goodsDone && !receiving && (
             <Button size="sm" variant="outline" onClick={() => setReceiving(true)}>
               Record receipt
             </Button>

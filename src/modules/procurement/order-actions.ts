@@ -9,12 +9,14 @@ import { logAudit } from "@/modules/audit/log";
 import { listBillingBranches } from "@/modules/finance/data";
 import {
   getOrder,
+  listOrderInvoices,
   listOrderReceipts,
   listOrderRemarks,
   type OrderReceipt,
 } from "@/modules/procurement/order-data";
 import type {
   OrderDetail,
+  OrderInvoice,
   OrderLine,
   OrderLineAssignment,
   OrderRemark,
@@ -302,6 +304,7 @@ export type TrackedOrderDetails = {
   order: OrderDetail;
   lines: OrderLine[];
   receipts: OrderReceipt[];
+  invoices: OrderInvoice[];
   remarks: OrderRemark[];
   branchName: string | null;
 };
@@ -309,15 +312,16 @@ export type TrackedOrderDetails = {
 export async function loadTrackedOrder(
   orderId: string
 ): Promise<{ ok: true; details: TrackedOrderDetails } | { ok: false; error: string }> {
-  const [loaded, receipts, remarks, branches] = await Promise.all([
+  const [loaded, receipts, invoices, remarks, branches] = await Promise.all([
     getOrder(orderId),
     listOrderReceipts(orderId),
+    listOrderInvoices(orderId),
     listOrderRemarks(orderId),
     listBillingBranches(),
   ]);
   if (!loaded) return { ok: false, error: "This PO could not be opened." };
   const branchName = branches.find((b) => b.id === loaded.order.billing_branch_id)?.name ?? null;
-  return { ok: true, details: { ...loaded, receipts, remarks, branchName } };
+  return { ok: true, details: { ...loaded, receipts, invoices, remarks, branchName } };
 }
 
 /** Procurement adds a remark to a PO. */

@@ -148,13 +148,13 @@ select lives_ok(format($$select public.record_receipt(%L, null, '', %L::jsonb, n
                        pg_temp.v('po'), tests.receive(tests.order_line(pg_temp.v('po')), 6), tests.grn(pg_temp.v('po'))),
   'the rest of the delivery can be received');
 select tests.logout();
-select is((select status::text from public.procurement_orders where id = pg_temp.v('po')), 'closed',
-          'receiving everything closes the PO');
+select is((select status::text from public.procurement_orders where id = pg_temp.v('po')), 'issued',
+          'receiving everything is not enough to close the PO: it must be invoiced too');
 
 select tests.login('buyer');
 select throws_ok(format($$select public.record_receipt(%L, null, '', %L::jsonb, null, null, %L::jsonb)$$,
                         pg_temp.v('po'), tests.receive(tests.order_line(pg_temp.v('po')), 1), tests.grn(pg_temp.v('po'))),
-  'Only a released PO can receive goods', 'a closed PO takes no more deliveries');
+  'Received quantity exceeds the ordered quantity on a line', 'nothing more can be received');
 select throws_ok(
   format($$select public.create_orders_from_intent(%L,
     jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90, 'gst_pct', 18)),

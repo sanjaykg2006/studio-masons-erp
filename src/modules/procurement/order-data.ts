@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/core/supabase/server";
 import type { ReleasedOrder } from "@/modules/procurement/po-export";
-import type { OrderDetail, OrderLine, OrderRemark, OrderSummary, TrackedOrder } from "@/modules/procurement/types";
+import type { OrderDetail, OrderInvoice, OrderLine, OrderRemark, OrderSummary, TrackedOrder } from "@/modules/procurement/types";
 
 /** The purchase orders on a project (RLS-gated by procurement.order:read). */
 export async function listProjectOrders(projectId: string): Promise<OrderSummary[]> {
@@ -111,11 +111,9 @@ export async function listOrderReceipts(orderId: string): Promise<OrderReceipt[]
   return (data ?? []) as OrderReceipt[];
 }
 
-/** Invoices already booked against this PO, for the receipt's invoice picker. */
-export async function listOrderInvoices(
-  orderId: string
-): Promise<{ id: string; label: string; vendor_invoice_date: string }[]> {
+/** Every invoice entered against this PO, newest first. */
+export async function listOrderInvoices(orderId: string): Promise<OrderInvoice[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("list_order_invoices", { p_order: orderId });
-  return (data ?? []) as { id: string; label: string; vendor_invoice_date: string }[];
+  return (data ?? []) as OrderInvoice[];
 }

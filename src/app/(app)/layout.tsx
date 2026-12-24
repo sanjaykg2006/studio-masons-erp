@@ -11,6 +11,7 @@ import {
 import { permissionKey } from "@/core/rbac/types";
 import { AppShell } from "@/components/layout/app-shell";
 import { getMyApprovalsNav } from "@/modules/approvals/data";
+import { getMyNotifications } from "@/modules/notifications/data";
 
 /**
  * Layout for every route in the (app) group. requireUser() guarantees an
@@ -24,13 +25,14 @@ export default async function AppLayout({
   children: ReactNode;
 }) {
   const user = await requireUser();
-  const [perms, projectAccess, designAccess, designTeam, anyDept, approvals] = await Promise.all([
+  const [perms, projectAccess, designAccess, designTeam, anyDept, approvals, notifications] = await Promise.all([
     getPermissions(),
     hasProjectAccess(),
     hasDesignAccess(),
     hasDesignTeamAccess(),
     hasAnyDepartment(),
     getMyApprovalsNav(),
+    getMyNotifications(),
   ]);
   const permissions = [...perms];
   // Nav hints (cosmetic): some links aren't tied to a real permission grant.
@@ -60,6 +62,7 @@ export default async function AppLayout({
       user={user}
       permissions={permissions}
       navCounts={{ approvals: approvals.waiting }}
+      notifications={notifications}
     >
       {children}
     </AppShell>

@@ -7,6 +7,7 @@ import { AutoRefresh } from "@/components/layout/auto-refresh";
 import { NavCountsProvider } from "@/components/layout/nav-counts";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
+import type { AppNotification } from "@/modules/notifications/types";
 
 /**
  * The authenticated app frame: sidebar + topbar + scrollable content area.
@@ -18,12 +19,14 @@ export function AppShell({
   user,
   permissions,
   navCounts,
+  notifications,
   children,
 }: {
   user: AppUser;
   permissions: PermissionKey[];
   /** Items waiting, by module id — shown beside the module's sidebar link. */
   navCounts: Record<string, number>;
+  notifications: { items: AppNotification[]; unread: number };
   children: ReactNode;
 }) {
   return (
@@ -33,7 +36,7 @@ export function AppShell({
         <div className="flex h-screen overflow-hidden">
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            <Topbar user={user} />
+            <Topbar user={user} notifications={notifications} />
             <main className="flex-1 overflow-y-auto p-6">{children}</main>
           </div>
         </div>

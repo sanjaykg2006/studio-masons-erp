@@ -22,7 +22,7 @@ declare
   -- Everything below gets emptied.
   wipe constant text[] := array[
     -- history
-    'audit_log', 'error_logs',
+    'audit_log', 'error_logs', 'notifications', 'push_subscriptions',
     -- projects and everything hanging off them
     'projects', 'project_members', 'project_steps',
     'project_briefs', 'project_brief_answers',

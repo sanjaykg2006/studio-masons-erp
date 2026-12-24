@@ -3,6 +3,8 @@ import { LogOut } from "lucide-react";
 
 import { signOut } from "@/core/auth/actions";
 import type { AppUser } from "@/core/auth/types";
+import { NotificationBell } from "@/modules/notifications/components/notification-bell";
+import type { AppNotification } from "@/modules/notifications/types";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -22,9 +24,15 @@ function initials(email: string | null) {
 }
 
 /** Top bar with the user menu and sign-out (a Server Action form). */
-export function Topbar({ user }: { user: AppUser }) {
+export function Topbar({
+  user,
+  notifications,
+}: {
+  user: AppUser;
+  notifications: { items: AppNotification[]; unread: number };
+}) {
   return (
-    <header className="flex h-16 items-center justify-between border-b px-5">
+    <header className="relative flex h-16 items-center justify-between border-b px-5">
       <div className="flex items-center gap-2">
         <MobileNav />
         <Image
@@ -36,7 +44,8 @@ export function Topbar({ user }: { user: AppUser }) {
           className="h-12 w-auto md:hidden"
         />
       </div>
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-1">
+        <NotificationBell userId={user.id} {...notifications} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

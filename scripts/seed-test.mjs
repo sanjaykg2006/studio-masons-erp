@@ -677,6 +677,10 @@ approval("change_order", "change-b1", "pm", B, null, -21, 0, "Would fail the aco
 await upsert("approval_requests", requests);
 await upsert("approval_decisions", decisions);
 
+// The rows above announced themselves all at once. Start from this morning's reminder instead.
+check("Clearing notifications", await db.from("notifications").delete().not("id", "is", null));
+check("Sending the morning reminder", await db.rpc("remind_waiting_approvals"));
+
 const waitingNow = requests.filter((r) => r.status === "pending").length;
 console.log(`✓ Test ERP reset to the demo: ${PEOPLE.length} logins (…@example.com), 5 projects, ${requests.length} approvals (${waitingNow} waiting).`);
 console.log("  Logins:", PEOPLE.map(([k, name]) => `${email(k)} (${name})`).join(", "));

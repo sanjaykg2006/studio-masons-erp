@@ -115,8 +115,7 @@ export default async function FinancePage() {
       {pettyCash && (
         <PettyCashSummaryPanel
           summary={pettyCash}
-          title="Petty cash"
-          showWho
+          title="Petty cash and personal expenses"
           viewAllHref="/pettycash"
         />
       )}

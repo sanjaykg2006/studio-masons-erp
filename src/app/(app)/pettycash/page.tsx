@@ -1,5 +1,6 @@
 import { can } from "@/core/rbac/can";
 import {
+  canFilePettyCash,
   canSeeAllPettyCash,
   listPettyCashCategories,
   listPettyCashEntries,
@@ -9,16 +10,18 @@ import { todayInIndia } from "@/modules/pettycash/analytics";
 import { PettyCashView } from "@/modules/pettycash/components/pettycash-view";
 
 /**
- * Petty Cash — open to any authenticated employee (the (app) layout already guards
- * sign-in). Normal employees see their own entries; Billing/Accounts/MD see all.
+ * Expenses & Petty Cash — open to any signed-in employee (the (app) layout
+ * already guards sign-in). People see their own claims; those who approve or pay
+ * see the rest.
  */
 export default async function PettyCashPage() {
-  const [entries, categories, projects, canManageCategories, seesAll] = await Promise.all([
+  const [entries, categories, projects, canManageCategories, seesAll, canFile] = await Promise.all([
     listPettyCashEntries(),
     listPettyCashCategories(false),
     listVisibleProjects(),
     can("pettycash.category", "manage"),
     canSeeAllPettyCash(),
+    canFilePettyCash(),
   ]);
 
   return (
@@ -28,8 +31,9 @@ export default async function PettyCashPage() {
       projects={projects}
       canManageCategories={canManageCategories}
       seesAll={seesAll}
-      // Worked out on the server in India time, so the overdue counts don't
-      // depend on the viewer's clock.
+      canFilePettyCash={canFile}
+      // Worked out on the server in India time, so it doesn't depend on the
+      // viewer's clock.
       today={todayInIndia()}
     />
   );

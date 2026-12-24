@@ -159,7 +159,7 @@ select tests.logout();
 
 -- ── Petty cash ───────────────────────────────────────────────────────────────
 select tests.login('staff');
-insert into t values ('claim', public.create_pettycash(null, null, 'reimbursement', 250, 'Taxi', current_date, null));
+insert into t values ('claim', public.create_pettycash(null, null, 'expense', 250, 'Taxi', current_date, 'test/bill.pdf'));
 select throws_ok(format('select public.approval_decide(%L, true, null)', tests.request('pettycash', pg_temp.v('claim'))),
   'You can''t approve or reject your own request', 'nobody approves their own claim');
 select tests.login('accounts');

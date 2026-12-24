@@ -375,6 +375,8 @@ await upsert("procurement_intents", [
   intent("a2", A, "approved", -32, "First-fix electrical", -20),
   intent("a3", A, "approved", -9, "Ground floor flooring", 10),
   intent("a4", A, "pending", -1, "Wardrobes, first floor", 21),
+  intent("a5", A, "approved", -16, "Ceiling lights, both floors", 5),
+  intent("b4", B, "approved", -22, "Glass partitions, meeting rooms", 0),
   intent("b1", B, "approved", -38, "Partition walls, level 2", -25),
   intent("b2", B, "approved", -8, "Workstations, phase 1", 18),
   intent("b3", B, "rejected", -15, "AC units, all four", 5),
@@ -384,6 +386,9 @@ const intentLine = (key, i, budget_line_id, qty_requested, location) => ({ id: i
 await upsert("procurement_intent_lines", [
   intentLine("a1-cement", "a1", line("A", "cement"), 200, "Block A"),
   intentLine("a1-steel", "a1", line("A", "steel"), 3, "Block A"),
+  intentLine("a1-sand", "a1", line("A", "sand"), 20, "Block A"),
+  intentLine("a5-light", "a5", line("A", "light"), 85, "Both floors"),
+  intentLine("b4-glass", "b4", line("B", "glass"), 60, "Level 2"),
   intentLine("a2-wire", "a2", line("A", "wire"), 40, "Ground floor"),
   intentLine("a2-mcb", "a2", line("A", "mcb"), 24, "Ground floor"),
   intentLine("a3-tile", "a3", line("A", "tile"), 140, "Ground floor"),
@@ -415,25 +420,39 @@ async function order(key, { po, project_id, intent: i, vendor: v, status, raised
     director_approved_by: approved == null ? null : uid.director, director_approved_at: approved == null ? null : at(approved),
     issued_by: issued == null ? null : uid.buyer, issued_at: issued == null ? null : at(issued), ...extra,
   }]);
-  await upsert("procurement_order_lines", lines.map(([lineKey, budgetLine, description, unit, qty_ordered, rate, budget_rate, location], sort) => ({
-    id: id(`ol-${lineKey}`), order_id: oid, budget_line_id: budgetLine, intent_line_id: id(`il-${lineKey}`), description, unit, qty_ordered, rate, gst_pct: 18, budget_rate, location, sort })));
+  await upsert("procurement_order_lines", lines.map(([lineKey, budgetLine, description, unit, qty_ordered, rate, budget_rate, location, gst_pct = 18], sort) => ({
+    id: id(`ol-${lineKey}`), order_id: oid, budget_line_id: budgetLine, intent_line_id: id(`il-${lineKey}`), description, unit, qty_ordered, rate, gst_pct, budget_rate, location, sort })));
 }
 await order("a1", { po: "PO-002", project_id: A, intent: "a1", vendor: "balaji", status: "issued", raised: -47, reviewed: -46, approved: -45, issued: -44,
   lines: [["a1-cement", line("A", "cement"), "OPC 53 grade cement", "bag", 200, 370, 380, "Block A"]],
   advance_requested: 20000, advance_tds_pct: 0, advance_payable: 20000, advance_approved_by: uid.director, advance_approved_at: at(-42),
   advance_paid_by: uid.accounts, advance_paid_at: at(-41), advance_consumed: 14000 });
-await order("a2", { po: "PO-007", project_id: A, intent: "a1", vendor: "kaveri", status: "draft", raised: -2,
-  lines: [["a1-steel", line("A", "steel"), "TMT steel 12 mm", "MT", 3, 62500, 64000, "Block A"]] });
+await order("a2", { po: "PO-009", project_id: A, intent: "a1", vendor: "kaveri", status: "draft", raised: -2,
+  lines: [["a1-steel", line("A", "steel"), "TMT steel 12 mm", "MT", 3, 62500, 64000, "Block A"],
+          ["a1-sand", line("A", "sand"), "River sand", "cum", 20, 2100, 2200, "Block A", 5]] });
 await order("a3", { po: "PO-004", project_id: A, intent: "a2", vendor: "nirmal", status: "issued", raised: -29, reviewed: -28, approved: -28, issued: -27,
   lines: [["a2-wire", line("A", "wire"), "Copper wire 2.5 sq mm", "coil", 40, 1800, 1850, "Ground floor"],
           ["a2-mcb", line("A", "mcb"), "MCB 32A double pole", "nos", 24, 410, 420, "Ground floor"]] });
-await order("a4", { po: "PO-006", project_id: A, intent: "a3", vendor: "tiles", status: "draft", raised: -5, reviewed: -3,
+await order("a4", { po: "PO-008", project_id: A, intent: "a3", vendor: "tiles", status: "draft", raised: -5, reviewed: -3,
   lines: [["a3-tile", line("A", "tile"), "Vitrified floor tile 800 x 800", "sqm", 140, 1120, 1150, "Ground floor"]] });
 await order("b1", { po: "PO-003", project_id: B, intent: "b1", vendor: "gypsum", status: "issued", raised: -35, reviewed: -34, approved: -33, issued: -32,
   lines: [["b1-gypsum", line("B", "gypsum"), "Gypsum board partition 100 mm", "sqm", 180, 960, 980, "Level 2"]],
   advance_requested: 30000, advance_tds_pct: 2, advance_payable: 29400 });
-await order("b2", { po: "PO-005", project_id: B, intent: "b2", vendor: "ply", status: "draft", raised: -6, reviewed: -5, approved: -4,
+await order("b2", { po: "PO-007", project_id: B, intent: "b2", vendor: "ply", status: "draft", raised: -6, reviewed: -5, approved: -4,
   lines: [["b2-ply", line("B", "ply"), "Laminated workstation 1500 mm", "nos", 24, 14200, 14500, "Level 2"]] });
+// Cancelled after release: it keeps its number, and the glass can be ordered again.
+await order("b4", { po: "PO-005", project_id: B, intent: "b4", vendor: "gypsum", status: "cancelled", raised: -20, reviewed: -19, approved: -18, issued: -17,
+  lines: [["b4-glass", line("B", "glass"), "Glass partition 12 mm toughened", "sqm", 60, 4100, 4200, "Level 2"]],
+  cancel_reason: "Vendor cannot deliver before the handover date", cancel_requested_by: uid.buyer, cancel_requested_at: at(-14),
+  cancelled_by: uid.director, cancelled_at: at(-13) });
+// Released, then reopened yesterday for a better rate: its sign-offs start again.
+await order("a5", { po: "PO-006", project_id: A, intent: "a5", vendor: "nirmal", status: "amending", raised: -14, issued: -11, version_no: 2,
+  lines: [["a5-light", line("A", "light"), "LED downlight 12 W", "nos", 85, 595, 640, "Both floors"]] });
+check("Saving the amendment", await db.from("procurement_order_amendments").insert({
+  order_id: id("po-a5"), version_no: 1, note: "Vendor agreed to a lower rate for the full lot", created_by: uid.buyer, created_at: at(-1),
+  lines_snapshot: [{ id: id("ol-a5-light"), description: "LED downlight 12 W", qty_ordered: 85, rate: 620, gst_pct: 18 }],
+  prev_finance_reviewed_by: uid.financehead, prev_finance_reviewed_at: at(-13), prev_director_approved_by: uid.director, prev_director_approved_at: at(-12),
+}));
 await order("e1", { po: "PO-001", project_id: E, intent: "e1", vendor: "ply", status: "closed", raised: -215, reviewed: -214, approved: -213, issued: -212,
   lines: [["e1-rack", line("E", "rack"), "Display racks, powder coated", "nos", 24, 9200, 9500, "Showroom"],
           ["e1-counter", line("E", "counter"), "Billing counter with storage", "nos", 2, 46000, 48000, "Showroom"]] });
@@ -443,11 +462,13 @@ await upsert("procurement_order_remarks", [
   remark("a1", "a1", -26, "Balance 60 bags promised once block A footings are done."),
   remark("b1", "b1", -20, "First lot delivered. Vendor asked for a week more on the rest."),
   remark("b1b", "b1", -6, "Second lot in. 30 sqm still to come."),
+  remark("b4", "b4", -14, "Asked two other glass vendors for quotes."),
+  remark("a5", "a5", -1, "Rate down from 620 to 595 for the full lot."),
   remark("a4", "a4", -4, "Shade approved by the architect. Coming from Chennai, allow 5 days."),
 ]);
 
 // The next PO raised carries on from here.
-await upsert("procurement_po_counter", [{ only_row: true, last_number: 7 }], "only_row");
+await upsert("procurement_po_counter", [{ only_row: true, last_number: 9 }], "only_row");
 
 // ── Goods received ──────────────────────────────────────────────────────────
 async function receipt(key, orderKey, when, notes, lines) {
@@ -649,11 +670,12 @@ approval("budget", "budget-A", "pm", A, null, -57, "all");
 approval("budget", "budget-B", "pm", B, null, -43, "all");
 approval("budget", "budget-B-v2", "pm", B, null, -1, 0);
 approval("budget", "budget-E", "pm", E, null, -226, "all");
-for (const [k, p, when] of [["a1", A, -50], ["a2", A, -32], ["a3", A, -9], ["b1", B, -38], ["b2", B, -8], ["e1", E, -220]]) approval("intent", `intent-${k}`, "pm", p, null, when, "all");
+for (const [k, p, when] of [["a1", A, -50], ["a2", A, -32], ["a3", A, -9], ["b1", B, -38], ["b2", B, -8], ["e1", E, -220], ["a5", A, -16], ["b4", B, -22]]) approval("intent", `intent-${k}`, "pm", p, null, when, "all");
 approval("intent", "intent-a4", "pm", A, null, -1, 0);
 approval("intent", "intent-b3", "pm", B, null, -15, 0, "Order two now and two after the terrace slab is ready.");
-for (const [k, p, when] of [["a1", A, -47], ["a3", A, -29], ["b1", B, -35], ["b2", B, -6], ["e1", E, -215]]) approval("order", `po-${k}`, "buyer", p, orderTotal[k], when, "all");
+for (const [k, p, when] of [["a1", A, -47], ["a3", A, -29], ["b1", B, -35], ["b2", B, -6], ["e1", E, -215], ["b4", B, -20]]) approval("order", `po-${k}`, "buyer", p, orderTotal[k], when, "all");
 approval("order", "po-a2", "buyer", A, orderTotal.a2, -2, 0);
+approval("order", "po-a5", "buyer", A, orderTotal.a5, -1, 0);
 approval("order", "po-a4", "buyer", A, orderTotal.a4, -4, 1);
 approval("advance", "po-a1", "pm", A, 20000, -43, "all");
 approval("advance", "po-b1", "pm", B, 30000, -1, 0);
@@ -679,6 +701,20 @@ await upsert("approval_decisions", decisions);
 
 // The rows above announced themselves all at once. Start from this morning's reminder instead.
 check("Clearing notifications", await db.from("notifications").delete().not("id", "is", null));
+const told = (who, kind, title, body, href, when, read = false) => ({ id: id(`told-${who}-${title}`), user_id: uid[who], kind, title, body, href, key: `demo:${title}`,
+  created_at: at(when, "10:15"), pushed_at: at(when, "10:15"), read_at: read ? at(when, "10:40") : null });
+const board = (key) => (key === "design" ? "/design/tasks" : `/departments/${dept(key)}/tasks`);
+check("Saving notifications", await db.from("notifications").insert([
+  told("buyer", "result", "Approved: Purchase order · PO-007", "By Vikram Shetty", `/projects/${B}/orders/${id("po-b2")}`, -4),
+  told("buyer", "result", "Refused: Vendor in the directory · QuickFix Contractors", "By Vikram Shetty: No GST number. Ask them for it and add them again.", "/procurement/vendors", -19, true),
+  told("pm", "order", "Goods received: PO-003", "Decor Ceilings & Partitions · Lakeside Office Fit-out", `/projects/${B}/orders/${id("po-b1")}`, -6),
+  told("pm", "result", "Refused: Vendor invoice · SM-INV-0003", "By Vikram Shetty: Billed for 60 sqm that has not been delivered yet.", `/projects/${B}/finance`, -7, true),
+  told("site", "task", "Task for you: Snag list, level 2 partitions", `Lakeside Office Fit-out · due ${day(4).split("-").reverse().join("/")}`, board("project_management"), -2),
+  told("site", "question", "Answered: Tile joint direction in the living room", "Green Meadows Villa · Along the length, starting from the main door. Keep a 3 mm joint.", `/projects/${A}`, -6, true),
+  told("designer", "question", "Question for you: Switch height in the kitchen", "Green Meadows Villa", `/projects/${A}`, -1),
+  told("accounts", "task", "Task for you: Reconcile vendor advances", `due ${day(2).split("-").reverse().join("/")}`, board("finance"), -4),
+  told("staff", "result", "Refused: Petty cash or personal expense · Phone cover and charger", "By Leela Thomas: For your own use, not a project or office cost", "/pettycash", -7),
+]));
 check("Sending the morning reminder", await db.rpc("remind_waiting_approvals"));
 
 const waitingNow = requests.filter((r) => r.status === "pending").length;

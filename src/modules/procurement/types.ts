@@ -289,11 +289,37 @@ export type TrackedOrder = {
   tax: number;
   gst_kind: "intra" | "inter" | null;
   received: number;
+  /** Before GST, on invoices Accounts has approved. */
+  invoiced: number;
+  goods_done: boolean;
+  invoice_done: boolean;
   approval_status: "pending" | "approved" | "rejected" | null;
   stage_label: string | null;
   last_remark: string | null;
   remark_count: number;
 };
+
+/** A bill against a PO, before GST. Only an approved one counts as booked. */
+export type OrderInvoice = {
+  id: string;
+  label: string;
+  vendor_invoice_date: string;
+  base: number;
+  status: "pending_director" | "pending_accounts" | "approved" | "rejected";
+};
+
+/** What a released PO still needs before it closes: both halves done (0125). */
+export function orderProgress(o: {
+  received: number;
+  invoiced: number;
+  goods_done: boolean;
+  invoice_done: boolean;
+}): { goods: string; invoice: string } {
+  return {
+    goods: o.goods_done ? "All goods received" : o.received > 0 ? "Part received" : "No goods yet",
+    invoice: o.invoice_done ? "Fully invoiced" : o.invoiced > 0 ? "Part invoiced" : "Not invoiced",
+  };
+}
 
 /** A note Procurement left on a PO. */
 export type OrderRemark = { id: string; body: string; created_at: string; created_name: string | null };

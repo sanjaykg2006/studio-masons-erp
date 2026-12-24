@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { OrderStatusBadge } from "@/modules/procurement/components/order-status-badge";
 import { addOrderRemark, loadTrackedOrder, type TrackedOrderDetails } from "@/modules/procurement/order-actions";
-import type { TrackedOrder } from "@/modules/procurement/types";
+import { INVOICE_STATUS_LABEL } from "@/modules/finance/types";
+import { orderProgress, type TrackedOrder } from "@/modules/procurement/types";
 
 const fmt = (n: number) =>
   n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -78,6 +79,7 @@ export function PoTrackerDetails({
         : ([["GST", po.tax]] as [string, number][])),
     ["Total with GST", po.base + po.tax],
     ["Goods received, before GST", po.received],
+    ["Invoiced, before GST", po.invoiced],
   ];
 
   return (
@@ -102,6 +104,11 @@ export function PoTrackerDetails({
               {po.version_no > 1 && <span>v{po.version_no}</span>}
               {po.stage_label && <span>waiting for {po.stage_label}</span>}
               {po.approval_status === "rejected" && <span>refused</span>}
+              {po.status === "issued" && (
+                <span>
+                  {orderProgress(po).goods} · {orderProgress(po).invoice}
+                </span>
+              )}
             </div>
           </div>
           <div className="flex gap-2">
@@ -198,6 +205,26 @@ export function PoTrackerDetails({
                       <span className="block">
                         {r.lines.map((l) => `${l.description}: ${fmtQty(l.qty_received)} ${l.unit ?? ""}`.trim()).join(", ")}
                       </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="space-y-1">
+              <h3 className="font-medium">Invoices</h3>
+              {details.invoices.length === 0 ? (
+                <p className="text-muted-foreground">No invoices yet.</p>
+              ) : (
+                <ul className="divide-y">
+                  {details.invoices.map((i) => (
+                    <li key={i.id} className="flex flex-wrap justify-between gap-x-4 py-1.5">
+                      <span>
+                        <span className="font-medium">{i.label}</span>
+                        <span className="text-muted-foreground"> · {indiaDate(i.vendor_invoice_date)}</span>
+                        <span className="text-muted-foreground block text-xs">{INVOICE_STATUS_LABEL[i.status]}</span>
+                      </span>
+                      <span>{fmt(i.base)}</span>
                     </li>
                   ))}
                 </ul>

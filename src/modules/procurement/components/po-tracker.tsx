@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PoTrackerDetails } from "@/modules/procurement/components/po-tracker-details";
 import { OrderStatusBadge } from "@/modules/procurement/components/order-status-badge";
-import { ORDER_STATUS_LABEL, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
+import { ORDER_STATUS_LABEL, orderProgress, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
 
 const field = "border-input bg-background h-9 rounded-md border px-2 text-sm";
 const fmt = (n: number) =>
@@ -42,7 +42,8 @@ export function PoTracker({ orders, canRemark }: { orders: TrackedOrder[]; canRe
           <h1 className="text-2xl font-semibold tracking-tight">PO tracker</h1>
           <p className="text-muted-foreground">
             Purchase orders from every project you can see. A PO takes the next number when it is
-            raised and keeps it, even if it is refused or cancelled. Click a row for its details.
+            raised and keeps it, even if it is refused or cancelled. It closes once all goods are received and the full
+            value is invoiced. Click a row for its details.
           </p>
         </div>
         {orders.length > 0 && (
@@ -143,6 +144,12 @@ export function PoTracker({ orders, canRemark }: { orders: TrackedOrder[]; canRe
                         {(o.stage_label || o.approval_status === "rejected") && (
                           <span className="text-muted-foreground block text-[10px]">
                             {o.stage_label ? `waiting for ${o.stage_label}` : "refused"}
+                          </span>
+                        )}
+                        {o.status === "issued" && (
+                          <span className="text-muted-foreground block text-[10px] whitespace-nowrap">
+                            {orderProgress(o).goods}
+                            <span className="block">{orderProgress(o).invoice}</span>
                           </span>
                         )}
                       </td>

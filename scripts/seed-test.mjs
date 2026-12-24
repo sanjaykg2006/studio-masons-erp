@@ -301,7 +301,7 @@ const vendors = [
   vendor("balaji", "Sri Balaji Cement Traders", "supplier", "Cement & aggregates", "Mr. Balaji"),
   vendor("kaveri", "Kaveri Steel & Hardware", "supplier", "Steel", "Ms. Kavitha"),
   vendor("nirmal", "Nirmal Electricals", "subcontractor", "Electrical", "Mr. Nirmal"),
-  vendor("tiles", "Marble Arch Tiles", "supplier", "Tiles & stone", "Mr. Farhan"),
+  vendor("tiles", "Marble Arch Tiles", "supplier", "Tiles & stone", "Mr. Farhan", { gst: "33ABCDE1234F1Z5", address: "Ambattur Industrial Estate, Chennai" }), // another state: IGST
   vendor("ply", "Greenwood Ply & Laminates", "supplier", "Plywood & laminates", "Ms. Sunita"),
   vendor("gypsum", "Decor Ceilings & Partitions", "subcontractor", "False ceiling & partitions", "Mr. Prakash"),
   vendor("cooling", "CoolBreeze HVAC", "subcontractor", "Air conditioning", "Mr. Joseph"),
@@ -416,7 +416,7 @@ async function order(key, { po, project_id, intent: i, vendor: v, status, raised
     issued_by: issued == null ? null : uid.buyer, issued_at: issued == null ? null : at(issued), ...extra,
   }]);
   await upsert("procurement_order_lines", lines.map(([lineKey, budgetLine, description, unit, qty_ordered, rate, budget_rate, location], sort) => ({
-    id: id(`ol-${lineKey}`), order_id: oid, budget_line_id: budgetLine, intent_line_id: id(`il-${lineKey}`), description, unit, qty_ordered, rate, budget_rate, location, sort })));
+    id: id(`ol-${lineKey}`), order_id: oid, budget_line_id: budgetLine, intent_line_id: id(`il-${lineKey}`), description, unit, qty_ordered, rate, gst_pct: 18, budget_rate, location, sort })));
 }
 await order("a1", { po: "PO-002", project_id: A, intent: "a1", vendor: "balaji", status: "issued", raised: -47, reviewed: -46, approved: -45, issued: -44,
   lines: [["a1-cement", line("A", "cement"), "OPC 53 grade cement", "bag", 200, 370, 380, "Block A"]],
@@ -437,6 +437,14 @@ await order("b2", { po: "PO-005", project_id: B, intent: "b2", vendor: "ply", st
 await order("e1", { po: "PO-001", project_id: E, intent: "e1", vendor: "ply", status: "closed", raised: -215, reviewed: -214, approved: -213, issued: -212,
   lines: [["e1-rack", line("E", "rack"), "Display racks, powder coated", "nos", 24, 9200, 9500, "Showroom"],
           ["e1-counter", line("E", "counter"), "Billing counter with storage", "nos", 2, 46000, 48000, "Showroom"]] });
+
+const remark = (key, order, when, body) => ({ id: id(`remark-${key}`), order_id: id(`po-${order}`), body, created_by: uid.buyer, created_at: at(when, "12:00") });
+await upsert("procurement_order_remarks", [
+  remark("a1", "a1", -26, "Balance 60 bags promised once block A footings are done."),
+  remark("b1", "b1", -20, "First lot delivered. Vendor asked for a week more on the rest."),
+  remark("b1b", "b1", -6, "Second lot in. 30 sqm still to come."),
+  remark("a4", "a4", -4, "Shade approved by the architect. Coming from Chennai, allow 5 days."),
+]);
 
 // The next PO raised carries on from here.
 await upsert("procurement_po_counter", [{ only_row: true, last_number: 7 }], "only_row");

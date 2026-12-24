@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 
@@ -8,6 +7,7 @@ import { indiaDate } from "@/lib/india-time";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PoTrackerDetails } from "@/modules/procurement/components/po-tracker-details";
 import { OrderStatusBadge } from "@/modules/procurement/components/order-status-badge";
 import { ORDER_STATUS_LABEL, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
 
@@ -16,7 +16,8 @@ const fmt = (n: number) =>
   n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Every PO in the company-wide series, highest number first. */
-export function PoTracker({ orders }: { orders: TrackedOrder[] }) {
+export function PoTracker({ orders, canRemark }: { orders: TrackedOrder[]; canRemark: boolean }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [projectId, setProjectId] = useState("");
   const [status, setStatus] = useState<OrderStatus | "">("");
@@ -25,6 +26,7 @@ export function PoTracker({ orders }: { orders: TrackedOrder[] }) {
     () => [...new Map(orders.map((o) => [o.project_id, o.project_name]))].sort((a, b) => a[1].localeCompare(b[1])),
     [orders]
   );
+  const open = orders.find((o) => o.id === openId);
   const q = search.trim().toLowerCase();
   const shown = orders.filter(
     (o) =>
@@ -40,7 +42,7 @@ export function PoTracker({ orders }: { orders: TrackedOrder[] }) {
           <h1 className="text-2xl font-semibold tracking-tight">PO tracker</h1>
           <p className="text-muted-foreground">
             Purchase orders from every project you can see. A PO takes the next number when it is
-            raised and keeps it, even if it is refused or cancelled.
+            raised and keeps it, even if it is refused or cancelled. Click a row for its details.
           </p>
         </div>
         {orders.length > 0 && (
@@ -95,26 +97,32 @@ export function PoTracker({ orders }: { orders: TrackedOrder[] }) {
                 <thead>
                   <tr className="text-muted-foreground border-b text-left text-xs">
                     <th className="py-2 pr-3 font-medium">PO</th>
-                    <th className="py-2 pr-3 font-medium">Raised</th>
                     <th className="py-2 pr-3 font-medium">Project</th>
                     <th className="py-2 pr-3 font-medium">Vendor</th>
-                    <th className="py-2 pr-3 text-right font-medium">Value</th>
-                    <th className="py-2 pr-3 text-right font-medium">Received</th>
+                    <th className="py-2 pr-3 text-right font-medium">Base amount</th>
+                    <th className="py-2 pr-3 text-right font-medium">CGST</th>
+                    <th className="py-2 pr-3 text-right font-medium">SGST</th>
+                    <th className="py-2 pr-3 text-right font-medium">IGST</th>
+                    <th className="py-2 pr-3 text-right font-medium">Total</th>
                     <th className="py-2 pr-3 font-medium">Status</th>
-                    <th className="py-2 font-medium">Released</th>
+                    <th className="py-2 font-medium">Remarks</th>
                   </tr>
                 </thead>
                 <tbody>
                   {shown.map((o) => (
-                    <tr key={o.id} className="border-b last:border-0">
+                    <tr
+                      key={o.id}
+                      onClick={() => setOpenId(o.id)}
+                      className="hover:bg-muted/50 cursor-pointer border-b last:border-0"
+                    >
                       <td className="py-2 pr-3 font-medium whitespace-nowrap">
-                        <Link href={`/projects/${o.project_id}/orders/${o.id}`} className="hover:underline">
+                        {/* The keyboard's way in; a click anywhere on the row does the same. */}
+                        <button type="button" className="hover:underline" aria-haspopup="dialog">
                           {o.po_number}
-                        </Link>
-                      </td>
-                      <td className="text-muted-foreground py-2 pr-3 text-xs whitespace-nowrap">
-                        {indiaDate(o.raised_at)}
-                        {o.raised_by && <span className="block">{o.raised_by}</span>}
+                        </button>
+                        <span className="text-muted-foreground block text-xs font-normal">
+                          {indiaDate(o.raised_at)}
+                        </span>
                       </td>
                       <td className="py-2 pr-3">
                         {o.project_name}
@@ -123,8 +131,13 @@ export function PoTracker({ orders }: { orders: TrackedOrder[] }) {
                         )}
                       </td>
                       <td className="py-2 pr-3">{o.vendor_name}</td>
-                      <td className="py-2 pr-3 text-right">{fmt(o.total)}</td>
-                      <td className="text-muted-foreground py-2 pr-3 text-right">{fmt(o.received)}</td>
+                      <td className="py-2 pr-3 text-right">{fmt(o.base)}</td>
+                      {[o.cgst, o.sgst, o.igst].map((n, i) => (
+                        <td key={i} className="text-muted-foreground py-2 pr-3 text-right">
+                          {n ? fmt(n) : "—"}
+                        </td>
+                      ))}
+                      <td className="py-2 pr-3 text-right font-medium">{fmt(o.base + o.tax)}</td>
                       <td className="py-2 pr-3">
                         <OrderStatusBadge status={o.status} />
                         {(o.stage_label || o.approval_status === "rejected") && (
@@ -133,8 +146,8 @@ export function PoTracker({ orders }: { orders: TrackedOrder[] }) {
                           </span>
                         )}
                       </td>
-                      <td className="text-muted-foreground py-2 whitespace-nowrap">
-                        {o.issued_at ? indiaDate(o.issued_at) : "—"}
+                      <td className="text-muted-foreground max-w-48 py-2 text-xs">
+                        <span className="line-clamp-2 break-words">{o.last_remark ?? "—"}</span>
                       </td>
                     </tr>
                   ))}
@@ -144,6 +157,10 @@ export function PoTracker({ orders }: { orders: TrackedOrder[] }) {
           )}
         </CardContent>
       </Card>
+
+      {open && (
+        <PoTrackerDetails key={open.id} po={open} canRemark={canRemark} onClose={() => setOpenId(null)} />
+      )}
     </div>
   );
 }

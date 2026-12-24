@@ -6,7 +6,20 @@ import { createClient } from "@/core/supabase/server";
 import { createAdminClient } from "@/core/supabase/admin";
 import { takeUpload, takeUploads } from "@/core/uploads/server";
 import { logAudit } from "@/modules/audit/log";
-import type { OrderLineAssignment, ReceiptLineDraft } from "@/modules/procurement/types";
+import { listBillingBranches } from "@/modules/finance/data";
+import {
+  getOrder,
+  listOrderReceipts,
+  listOrderRemarks,
+  type OrderReceipt,
+} from "@/modules/procurement/order-data";
+import type {
+  OrderDetail,
+  OrderLine,
+  OrderLineAssignment,
+  OrderRemark,
+  ReceiptLineDraft,
+} from "@/modules/procurement/types";
 
 const DOCS_BUCKET = "procurement-docs";
 const MAX_DOC_BYTES = 25 * 1024 * 1024; // 25 MB
@@ -39,6 +52,8 @@ export async function generateOrdersFromIntent(
   }
   lines = lines.filter((l) => l.intent_line_id && l.vendor_id);
   if (lines.length === 0) return fail("Assign a vendor and rate to at least one line.");
+  const branchId = String(formData.get("branch") ?? "");
+  if (!branchId) return fail("Choose the billing branch.");
 
   const vendorIds = [...new Set(lines.map((l) => l.vendor_id))];
   const admin = createAdminClient();
@@ -75,8 +90,10 @@ export async function generateOrdersFromIntent(
       intent_line_id: l.intent_line_id,
       vendor_id: l.vendor_id,
       rate: l.rate,
+      gst_pct: l.gst_pct,
     })),
     p_vendor_docs: vendorDocs,
+    p_branch: branchId,
   });
   if (error) {
     await admin.storage.from(DOCS_BUCKET).remove(uploaded);
@@ -263,6 +280,52 @@ export async function amendOrderLine(
   const { error } = await supabase.rpc("amend_order_line", { p_line: lineId, p_qty: qty, p_rate: rate });
   if (error) return fail(error.message);
   refreshOne(projectId, orderId);
+  return ok;
+}
+
+/** Correct an item's GST rate on a draft or an open amendment. */
+export async function setOrderLineGst(
+  projectId: string,
+  orderId: string,
+  lineId: string,
+  gstPct: number
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_order_line_gst", { p_line: lineId, p_gst_pct: gstPct });
+  if (error) return fail(error.message);
+  refreshOne(projectId, orderId);
+  return ok;
+}
+
+/** Everything behind a tracker row. The reads check the viewer may see this PO. */
+export type TrackedOrderDetails = {
+  order: OrderDetail;
+  lines: OrderLine[];
+  receipts: OrderReceipt[];
+  remarks: OrderRemark[];
+  branchName: string | null;
+};
+
+export async function loadTrackedOrder(
+  orderId: string
+): Promise<{ ok: true; details: TrackedOrderDetails } | { ok: false; error: string }> {
+  const [loaded, receipts, remarks, branches] = await Promise.all([
+    getOrder(orderId),
+    listOrderReceipts(orderId),
+    listOrderRemarks(orderId),
+    listBillingBranches(),
+  ]);
+  if (!loaded) return { ok: false, error: "This PO could not be opened." };
+  const branchName = branches.find((b) => b.id === loaded.order.billing_branch_id)?.name ?? null;
+  return { ok: true, details: { ...loaded, receipts, remarks, branchName } };
+}
+
+/** Procurement adds a remark to a PO. */
+export async function addOrderRemark(orderId: string, body: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("add_order_remark", { p_order: orderId, p_body: body });
+  if (error) return fail(error.message);
+  revalidatePath("/procurement/tracker");
   return ok;
 }
 

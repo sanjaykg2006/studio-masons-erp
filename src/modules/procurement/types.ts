@@ -226,7 +226,7 @@ export type OpenIntentLine = {
 };
 
 /** One open line assigned to a vendor with its rate, sent when generating POs. */
-export type OrderLineAssignment = { intent_line_id: string; vendor_id: string; rate: number };
+export type OrderLineAssignment = { intent_line_id: string; vendor_id: string; rate: number; gst_pct: number };
 
 // ── Purchase orders + receipts ───────────────────────────────────────────────
 
@@ -281,11 +281,22 @@ export type TrackedOrder = {
   raised_at: string;
   raised_by: string | null;
   issued_at: string | null;
-  total: number;
+  /** Before GST, then the tax: see po-gst.ts for gst_kind. */
+  base: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  tax: number;
+  gst_kind: "intra" | "inter" | null;
   received: number;
   approval_status: "pending" | "approved" | "rejected" | null;
   stage_label: string | null;
+  last_remark: string | null;
+  remark_count: number;
 };
+
+/** A note Procurement left on a PO. */
+export type OrderRemark = { id: string; body: string; created_at: string; created_name: string | null };
 
 /** A PO header from get_order. */
 export type OrderDetail = {
@@ -351,6 +362,7 @@ export type OrderLine = {
   amount: number;
   budget_rate: number | null;
   qty_received: number;
+  gst_pct: number;
 };
 
 /** One line the user is receiving now. */

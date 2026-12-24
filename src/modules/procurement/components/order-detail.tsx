@@ -39,11 +39,13 @@ import {
   requestOrderCancel,
   restartOrderApproval,
   seniorBypassOrder,
+  setOrderLineGst,
   cancelAmendment,
   startAmendment,
   uploadOrderDocument,
 } from "@/modules/procurement/order-actions";
 import { PoDocumentPanel } from "@/modules/procurement/components/po-document-panel";
+import { poGst } from "@/modules/procurement/po-gst";
 import type { BillingBranch } from "@/modules/finance/types";
 import type { OrderReceipt } from "@/modules/procurement/order-data";
 
@@ -76,7 +78,7 @@ export function OrderDetailView({
   order: OrderDetail;
   lines: OrderLine[];
   project: { name: string; code: string | null; client: string | null; location: string | null } | null;
-  /** Active billing branches from Finance, for the PO document's GST block. */
+  /** Finance's billing branches, for the GST split and the PO document. */
   branches: BillingBranch[];
   /** Every goods receipt recorded against this PO, newest first. */
   receipts: OrderReceipt[];
@@ -98,6 +100,7 @@ export function OrderDetailView({
   const grnRef = useRef<HTMLInputElement>(null);
   const challanRef = useRef<HTMLInputElement>(null);
   const extrasRef = useRef<HTMLInputElement>(null);
+  const [gstEdits, setGstEdits] = useState<Record<string, number>>({});
   const [edits, setEdits] = useState<Record<string, { qty: number; rate: number }>>({});
 
   const run = (fn: () => Promise<Result>, after?: () => void) =>
@@ -125,7 +128,10 @@ export function OrderDetailView({
     const note = window.prompt("What is changing in this amendment? (optional)");
     if (note === null) return;
     // Start from the PO as saved, not from numbers typed in an earlier, undone amendment.
-    run(() => startAmendment(projectId, order.id, note), () => setEdits({}));
+    run(() => startAmendment(projectId, order.id, note), () => {
+      setEdits({});
+      setGstEdits({});
+    });
   };
 
   const undoAmendment = () => {
@@ -134,7 +140,10 @@ export function OrderDetailView({
         "Cancel this amendment? The PO goes back to how it was, with its original sign-offs, and any line edits are undone."
       )
     ) {
-      run(() => cancelAmendment(projectId, order.id), () => setEdits({}));
+      run(() => cancelAmendment(projectId, order.id), () => {
+        setEdits({});
+        setGstEdits({});
+      });
     }
   };
 
@@ -213,6 +222,26 @@ export function OrderDetailView({
   const qtyOf = (l: OrderLine) => (amendable ? editOf(l).qty : l.qty_ordered);
   const rateOf = (l: OrderLine) => (amendable ? editOf(l).rate : l.rate);
   const vendorTotal = lines.reduce((s, l) => s + qtyOf(l) * rateOf(l), 0);
+  // The GST rate can also be put right on a draft, before anything is released.
+  const gstEditable = isEditable && order.can_amend;
+  const gstOf = (l: OrderLine) => (gstEditable ? (gstEdits[l.id] ?? l.gst_pct) : l.gst_pct);
+  const commitGst = (l: OrderLine) => {
+    const v = gstEdits[l.id];
+    if (v === undefined || v === l.gst_pct) return;
+    run(() => setOrderLineGst(projectId, order.id, l.id, v));
+  };
+  const branch = branches.find((b) => b.id === order.billing_branch_id);
+  const gst = poGst(
+    lines.map((l) => ({ amount: qtyOf(l) * rateOf(l), gst_pct: gstOf(l) || 0 })),
+    order.vendor_gstin,
+    branch?.gstin
+  );
+  const gstRows: [string, number][] =
+    gst.kind === "intra"
+      ? [["CGST", gst.cgst], ["SGST", gst.sgst]]
+      : gst.kind === "inter"
+        ? [["IGST", gst.igst]]
+        : [["GST", gst.tax]];
   const budgetTotal = lines.reduce((s, l) => s + qtyOf(l) * (l.budget_rate ?? 0), 0);
 
   return (
@@ -346,7 +375,7 @@ export function OrderDetailView({
               </CardTitle>
               <CardDescription>
                 {isAmending
-                  ? "Changing a quantity or rate starts the sign-offs again. Opened by mistake? Cancelling puts the PO back as it was, with its original sign-offs."
+                  ? "Changing a quantity, rate or GST % starts the sign-offs again. Opened by mistake? Cancelling puts the PO back as it was, with its original sign-offs."
                   : "The PO goes through its approval stages before it can be released."}
               </CardDescription>
             </div>
@@ -464,7 +493,7 @@ export function OrderDetailView({
         </CardHeader>
         <CardContent className="space-y-2">
           {order.po_number && (
-            <PoDocumentPanel order={order} lines={lines} project={project} branches={branches} />
+            <PoDocumentPanel order={order} lines={lines} project={project} branches={branches.filter((b) => b.active)} />
           )}
           <DocSlot
             label="Supporting document"
@@ -493,7 +522,12 @@ export function OrderDetailView({
       {/* Lines -------------------------------------------------------------- */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Order lines</CardTitle>
+          <div>
+            <CardTitle className="text-base">Order lines</CardTitle>
+            <CardDescription>
+              {branch ? `Billed to ${branch.name}.` : "No billing branch chosen yet, so GST can't be split."}
+            </CardDescription>
+          </div>
           {order.status === "issued" && order.can_receive && !receiving && (
             <Button size="sm" variant="outline" onClick={() => setReceiving(true)}>
               Record receipt
@@ -513,6 +547,7 @@ export function OrderDetailView({
                   <th className="w-28 py-1 text-right font-medium">Budget Amount</th>
                   <th className="w-24 py-1 text-right font-medium">Vendor Rate</th>
                   <th className="w-28 py-1 text-right font-medium">Vendor Amount</th>
+                  <th className="w-20 py-1 pl-3 text-right font-medium">GST %</th>
                   <th className="w-20 py-1 text-right font-medium">Received</th>
                   <th className="w-20 py-1 text-right font-medium">Balance</th>
                   {receiving && <th className="w-24 py-1 text-right font-medium">Receive now</th>}
@@ -569,6 +604,25 @@ export function OrderDetailView({
                       <td className={cn("py-1 text-right", over && "text-red-600 dark:text-red-400")}>
                         {fmt(vendorAmt)}
                       </td>
+                      {gstEditable ? (
+                        <td className="py-1 pl-3">
+                          <Input
+                            type="number"
+                            value={Number.isNaN(gstOf(l)) ? "" : gstOf(l)}
+                            min={0}
+                            max={100}
+                            onChange={(e) => {
+                              const v = e.target.valueAsNumber;
+                              setGstEdits((m) => ({ ...m, [l.id]: v }));
+                            }}
+                            onBlur={() => commitGst(l)}
+                            className="h-8 text-right"
+                            aria-label={`GST % ${l.description}`}
+                          />
+                        </td>
+                      ) : (
+                        <td className="py-1 pl-3 text-right">{fmtQty(l.gst_pct)}</td>
+                      )}
                       <td className="py-1 text-right">{fmtQty(l.qty_received)}</td>
                       <td className={cn("py-1 text-right", balance === 0 && "text-emerald-600")}>
                         {fmtQty(balance)}
@@ -599,13 +653,22 @@ export function OrderDetailView({
               <tfoot>
                 <tr className="border-t font-medium">
                   <td colSpan={5} className="py-1 text-right">
-                    Total
+                    Total before GST
                   </td>
                   <td className="text-muted-foreground py-1 text-right">{fmt(budgetTotal)}</td>
                   <td />
                   <td className="py-1 text-right">{fmt(vendorTotal)}</td>
-                  <td colSpan={receiving ? 3 : 2} />
+                  <td colSpan={receiving ? 4 : 3} />
                 </tr>
+                {[...gstRows, ["Total with GST", gst.base + gst.tax] as [string, number]].map(([label, n], i) => (
+                  <tr key={label} className={i === gstRows.length ? "font-medium" : "text-muted-foreground"}>
+                    <td colSpan={7} className="py-1 text-right">
+                      {label}
+                    </td>
+                    <td className="py-1 text-right">{fmt(n)}</td>
+                    <td colSpan={receiving ? 4 : 3} />
+                  </tr>
+                ))}
               </tfoot>
             </table>
           </div>

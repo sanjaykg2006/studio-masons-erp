@@ -30,7 +30,7 @@ select throws_ok(format('update public.procurement_orders set po_number = ''PO-0
 
 select tests.login('buyer');
 select is((select array_agg(po_number) from public.list_po_tracker()), array['PO-1000', 'PO-004', 'PO-002'], 'the tracker lists them newest number first');
-select is((select total from public.list_po_tracker() where po_number = 'PO-002'), 180::numeric, 'with their value');
+select is((select base from public.list_po_tracker() where po_number = 'PO-002'), 180::numeric, 'with their value');
 select throws_ok('update public.procurement_po_counter set last_number = 1', '42501', null, 'nobody can move the counter by hand');
 select tests.login('viewer');
 select is((select count(*)::int from public.list_po_tracker()), 0, 'someone with no access to POs sees none');

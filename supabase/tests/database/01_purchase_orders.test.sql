@@ -30,8 +30,8 @@ create function pg_temp.v(p text) returns uuid language sql stable as $$ select 
 select tests.login('outsider');
 select throws_ok(
   format($$select public.create_orders_from_intent(%L,
-    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90)),
-    jsonb_build_array(jsonb_build_object('vendor_id', %L::uuid, 'support_file', 'x.pdf')))$$,
+    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90, 'gst_pct', 18)),
+    jsonb_build_array(jsonb_build_object('vendor_id', %L::uuid, 'support_file', 'x.pdf')), tests.branch())$$,
     tests.intent_of(pg_temp.v('il')), pg_temp.v('il'), pg_temp.v('vendor'), pg_temp.v('vendor')),
   'Not authorized to raise purchase orders on this project',
   'someone without the PO tick cannot generate a PO');
@@ -39,16 +39,16 @@ select throws_ok(
 select tests.login('buyer');
 select throws_ok(
   format($$select public.create_orders_from_intent(%L,
-    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90)),
-    jsonb_build_array(jsonb_build_object('vendor_id', %L::uuid, 'support_file', 'x.pdf')))$$,
+    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90, 'gst_pct', 18)),
+    jsonb_build_array(jsonb_build_object('vendor_id', %L::uuid, 'support_file', 'x.pdf')), tests.branch())$$,
     tests.intent_of(pg_temp.v('il')), pg_temp.v('il'), pg_temp.v('sleepy'), pg_temp.v('sleepy')),
   'This vendor is inactive — switch it back on in the vendor directory first',
   'an inactive vendor cannot get a new PO');
 
 select throws_ok(
   format($$select public.create_orders_from_intent(%L,
-    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90)),
-    '[]'::jsonb)$$,
+    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90, 'gst_pct', 18)),
+    '[]'::jsonb, tests.branch())$$,
     tests.intent_of(pg_temp.v('il')), pg_temp.v('il'), pg_temp.v('vendor')),
   'Attach a supporting document for every vendor before generating',
   'a PO needs the vendor''s supporting document');
@@ -59,8 +59,8 @@ update public.procurement_intents set status = 'pending' where id = tests.intent
 select tests.login('buyer');
 select throws_ok(
   format($$select public.create_orders_from_intent(%L,
-    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90)),
-    jsonb_build_array(jsonb_build_object('vendor_id', %L::uuid, 'support_file', 'x.pdf')))$$,
+    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90, 'gst_pct', 18)),
+    jsonb_build_array(jsonb_build_object('vendor_id', %L::uuid, 'support_file', 'x.pdf')), tests.branch())$$,
     tests.intent_of(pg_temp.v('il')), pg_temp.v('il'), pg_temp.v('vendor'), pg_temp.v('vendor')),
   'The intent must be approved first',
   'an unapproved intent cannot be ordered');
@@ -157,8 +157,8 @@ select throws_ok(format($$select public.record_receipt(%L, null, '', %L::jsonb, 
   'Only a released PO can receive goods', 'a closed PO takes no more deliveries');
 select throws_ok(
   format($$select public.create_orders_from_intent(%L,
-    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90)),
-    jsonb_build_array(jsonb_build_object('vendor_id', %L::uuid, 'support_file', 'x.pdf')))$$,
+    jsonb_build_array(jsonb_build_object('intent_line_id', %L::uuid, 'vendor_id', %L::uuid, 'rate', 90, 'gst_pct', 18)),
+    jsonb_build_array(jsonb_build_object('vendor_id', %L::uuid, 'support_file', 'x.pdf')), tests.branch())$$,
     tests.intent_of(pg_temp.v('il')), pg_temp.v('il'), pg_temp.v('vendor'), pg_temp.v('vendor')),
   'Nothing to order — these lines are already covered', 'a fully ordered intent cannot be ordered twice');
 select tests.logout();

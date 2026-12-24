@@ -24,7 +24,7 @@ export default async function OrderPage({
     getOrder(orderId),
     getOrderProjectHeader(projectId),
     // The PO billing block prints from Finance's list, never from a copy in code.
-    listBillingBranches(true),
+    listBillingBranches(),
     listOrderReceipts(orderId),
     listOrderInvoices(orderId),
     getRejectionNotes("order", [orderId]),

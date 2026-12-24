@@ -132,7 +132,7 @@ const PEOPLE_DATA = [
 for (const table of PEOPLE_DATA) {
   check(`Clearing ${table}`, await db.from(table).delete().not("id", "is", null));
 }
-const BUCKETS = ["design-files", "task-docs", "rfi-docs", "procurement-docs", "finance-docs", "pettycash-docs", "upload-staging"];
+const BUCKETS = ["design-files", "task-docs", "rfi-docs", "procurement-docs", "finance-docs", "pettycash-docs", "vendor-docs", "upload-staging"];
 async function filesIn(bucket, folder = "") {
   const entries = check(`Listing ${bucket}`, await db.storage.from(bucket).list(folder, { limit: 1000 }));
   const paths = [];
@@ -293,11 +293,11 @@ let phone = 0;
 const vendor = (key, name, type, trade, contact, extra = {}) => ({
   id: id(`vendor-${key}`), name, type, trade, status: "approved", active: true, contact_name: contact,
   contact_phone: `+91 90000 ${String(10001 + phone++).padStart(5, "0")}`, contact_email: `${key}@vendor.example.com`,
-  address: "Peenya Industrial Area, Bengaluru", gst: "29ABCDE1234F1Z5", pan: "ABCDE1234F",
+  address: "Peenya Industrial Area, Bengaluru", gst: "29ABCDE1234F1Z5", pan: "ABCDE1234F", ownership: "company",
   created_by: uid.buyer, created_at: at(-110), approved_by: uid.director, approved_at: at(-108), ...extra,
 });
 const waiting = { approved_by: null, approved_at: null };
-await upsert("procurement_vendors", [
+const vendors = [
   vendor("balaji", "Sri Balaji Cement Traders", "supplier", "Cement & aggregates", "Mr. Balaji"),
   vendor("kaveri", "Kaveri Steel & Hardware", "supplier", "Steel", "Ms. Kavitha"),
   vendor("nirmal", "Nirmal Electricals", "subcontractor", "Electrical", "Mr. Nirmal"),
@@ -308,7 +308,29 @@ await upsert("procurement_vendors", [
   vendor("oldtimer", "Old Timer Supplies", "supplier", "General", "Sales desk", { active: false }),
   vendor("glass", "Deccan Glass & Glazing", "supplier", "Glass", "Ms. Rekha", { ...waiting, status: "draft", created_at: at(-2) }),
   vendor("quick", "QuickFix Contractors", "subcontractor", "General", "Mr. Dinesh", { ...waiting, status: "rejected", gst: null, created_at: at(-20) }),
-]);
+];
+for (const v of vendors) if (v.name.startsWith("Sri Balaji") || v.name.startsWith("Deccan")) v.ownership = "proprietorship";
+await upsert("procurement_vendors", vendors);
+
+// Their papers. QuickFix never sent any, which is why it was turned down.
+for (const [i, v] of vendors.filter((x) => x.gst).entries()) {
+  const owner = v.ownership === "proprietorship";
+  const msme = i % 2 === 0 ? `UDYAM-KR-03-${String(12345 + i).padStart(7, "0")}` : null;
+  const account = String(50100000000000 + i * 1111);
+  await upsert("procurement_vendor_private", [{
+    vendor_id: v.id, aadhaar_last4: owner ? String(4321 + i) : null, no_msme: !msme, msme_number: msme,
+    bank_holder: v.name, bank_name: "Sample Bank, Bengaluru", bank_account_no: account, bank_ifsc: "SMPL0001234", updated_by: v.created_by,
+  }], "vendor_id");
+  const papers = [["pan", "PAN card", `PAN ${v.pan}`], ["gst", "GSTIN certificate", `GSTIN ${v.gst}`], ["bank", "Cancelled cheque", `Account ${account}`]];
+  if (owner) papers.push(["aadhaar", "Aadhaar (masked)", `XXXX XXXX ${4321 + i}`]);
+  if (msme) papers.push(["msme", "MSME certificate", msme]);
+  const files = [];
+  for (const [kind, title, line] of papers) {
+    const f = await store("vendor-docs", `${kind}/${v.id}.pdf`, title, [v.name, line]);
+    files.push({ vendor_id: v.id, kind, name: `${title}.pdf`, storage_path: f.path, uploaded_by: v.created_by });
+  }
+  await upsert("procurement_vendor_files", files, "vendor_id,kind");
+}
 
 // ── Budgets ─────────────────────────────────────────────────────────────────
 // project → package → [key, description, unit, qty, rate]

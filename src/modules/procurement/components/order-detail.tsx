@@ -96,6 +96,7 @@ export function OrderDetailView({
   const [invoiceId, setInvoiceId] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
   const grnRef = useRef<HTMLInputElement>(null);
+  const challanRef = useRef<HTMLInputElement>(null);
   const extrasRef = useRef<HTMLInputElement>(null);
   const [edits, setEdits] = useState<Record<string, { qty: number; rate: number }>>({});
 
@@ -162,7 +163,7 @@ export function OrderDetailView({
     else setError(res.error);
   };
 
-  const addToReceipt = (receiptId: string, kind: "grn" | "extras", files: File[]) => {
+  const addToReceipt = (receiptId: string, kind: "grn" | "challan" | "extras", files: File[]) => {
     const fd = new FormData();
     for (const f of files) fd.append(kind, f);
     run(() => sendWithFiles(fd, (f) => addReceiptFiles(projectId, order.id, receiptId, f)));
@@ -177,8 +178,11 @@ export function OrderDetailView({
     if (drafts.length === 0) return setError("Enter the quantity received on at least one line.");
     const grn = grnRef.current?.files?.[0];
     if (!grn) return setError("Attach the GRN for this delivery.");
+    const challan = challanRef.current?.files?.[0];
+    if (!challan) return setError("Attach the delivery challan.");
     const fd = new FormData();
     fd.append("grn", grn);
+    fd.append("challan", challan);
     for (const f of Array.from(extrasRef.current?.files ?? [])) fd.append("extras", f);
     run(
       () =>
@@ -661,7 +665,11 @@ export function OrderDetailView({
                   <input ref={grnRef} type="file" className="text-xs" aria-label="GRN document" />
                 </label>
                 <label className="text-muted-foreground flex items-center gap-2 text-sm">
-                  Photos / challan (optional)
+                  Delivery challan <span className="text-destructive">*</span>
+                  <input ref={challanRef} type="file" className="text-xs" aria-label="Delivery challan" />
+                </label>
+                <label className="text-muted-foreground flex items-center gap-2 text-sm">
+                  Photos (optional)
                   <input
                     ref={extrasRef}
                     type="file"
@@ -737,8 +745,8 @@ export function OrderDetailView({
 }
 
 /**
- * A receipt's GRN and extra files. Add-only: a missing GRN (receipts from before
- * it was required) can be attached once, extras any time; nothing is replaced.
+ * A receipt's GRN, challan and extra files. Add-only: a missing GRN or challan
+ * (receipts from before it was required) can be attached once, extras any time; nothing is replaced.
  */
 function ReceiptFiles({
   files,
@@ -749,23 +757,27 @@ function ReceiptFiles({
   files: OrderReceipt["files"];
   canAdd: boolean;
   onOpen: (fileId: string) => void;
-  onAdd: (kind: "grn" | "extras", files: File[]) => void;
+  onAdd: (kind: "grn" | "challan" | "extras", files: File[]) => void;
 }) {
   const grnRef = useRef<HTMLInputElement>(null);
+  const challanRef = useRef<HTMLInputElement>(null);
   const extrasRef = useRef<HTMLInputElement>(null);
-  const hasGrn = files.some((f) => f.kind === "grn");
-  const pick = (kind: "grn" | "extras") => (e: ChangeEvent<HTMLInputElement>) => {
+  const missing = [
+    { kind: "grn" as const, label: "GRN" },
+    { kind: "challan" as const, label: "challan" },
+  ].filter((m) => !files.some((f) => f.kind === m.kind));
+  const pick = (kind: "grn" | "challan" | "extras") => (e: ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files ?? []);
     if (picked.length) onAdd(kind, picked);
     e.target.value = "";
   };
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-      {!hasGrn && (
-        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-700 dark:text-amber-400">
-          GRN missing
+      {missing.map((m) => (
+        <span key={m.kind} className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-700 dark:text-amber-400">
+          {m.label === "GRN" ? "GRN" : "Challan"} missing
         </span>
-      )}
+      ))}
       {files.map((f) => (
         <button
           key={f.id}
@@ -774,12 +786,13 @@ function ReceiptFiles({
           className="inline-flex items-center gap-1 underline underline-offset-2"
         >
           <Paperclip className="size-3" />
-          {f.kind === "grn" ? `GRN · ${f.name}` : f.name}
+          {f.kind === "grn" ? `GRN · ${f.name}` : f.kind === "challan" ? `Challan · ${f.name}` : f.name}
         </button>
       ))}
       {canAdd && (
         <>
           <input ref={grnRef} type="file" className="hidden" onChange={pick("grn")} aria-label="Attach GRN" />
+          <input ref={challanRef} type="file" className="hidden" onChange={pick("challan")} aria-label="Attach challan" />
           <input
             ref={extrasRef}
             type="file"
@@ -788,11 +801,11 @@ function ReceiptFiles({
             onChange={pick("extras")}
             aria-label="Add receipt files"
           />
-          {!hasGrn && (
-            <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => grnRef.current?.click()}>
-              <Upload className="size-3" /> Attach GRN
+          {missing.map((m) => (
+            <Button key={m.kind} size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => (m.kind === "grn" ? grnRef : challanRef).current?.click()}>
+              <Upload className="size-3" /> Attach {m.label}
             </Button>
-          )}
+          ))}
           <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => extrasRef.current?.click()}>
             <Upload className="size-3" /> Add files
           </Button>

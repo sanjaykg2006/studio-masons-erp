@@ -445,7 +445,11 @@ async function receipt(key, orderKey, when, notes, lines) {
   await upsert("procurement_receipts", [{ id: rid, order_id: oid, received_on: day(when), notes, recorded_by: uid.buyer, created_at: at(when, "16:00") }]);
   await upsert("procurement_receipt_lines", lines.map(([l, qty_received]) => ({ id: id(`rl-${key}-${l}`), receipt_id: rid, order_line_id: id(`ol-${l}`), qty_received })));
   const grn = await store("procurement-docs", `${oid}/receipt-grn-${rid}.pdf`, "Goods received note", [`Received on ${day(when)}`, notes]);
-  await upsert("procurement_receipt_files", [{ id: id(`grn-${key}`), receipt_id: rid, kind: "grn", name: "GRN.pdf", storage_path: grn.path, uploaded_by: uid.buyer }]);
+  const challan = await store("procurement-docs", `${oid}/receipt-challan-${rid}.pdf`, "Delivery challan", [`Delivered on ${day(when)}`]);
+  await upsert("procurement_receipt_files", [
+    { id: id(`grn-${key}`), receipt_id: rid, kind: "grn", name: "GRN.pdf", storage_path: grn.path, uploaded_by: uid.buyer },
+    { id: id(`challan-${key}`), receipt_id: rid, kind: "challan", name: "Challan.pdf", storage_path: challan.path, uploaded_by: uid.buyer },
+  ]);
 }
 await receipt("a1", "a1", -40, "First truck, all bags dry", [["a1-cement", 80]]);
 await receipt("a1b", "a1", -26, "Second truck", [["a1-cement", 60]]);

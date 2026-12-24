@@ -189,11 +189,12 @@ returns jsonb language sql immutable as $$
   select jsonb_build_array(jsonb_build_object('order_line_id', p_order_line, 'qty', p_qty))
 $$;
 
--- A GRN file entry for record_receipt, stored under the PO's folder.
+-- The GRN and challan record_receipt needs, stored under the PO's folder.
 create function tests.grn(p_order uuid)
 returns jsonb language sql immutable as $$
-  select jsonb_build_array(jsonb_build_object('kind', 'grn', 'name', 'grn.pdf',
-                                              'path', p_order::text || '/receipt-grn-test.pdf'))
+  select jsonb_build_array(
+    jsonb_build_object('kind', 'grn', 'name', 'grn.pdf', 'path', p_order::text || '/receipt-grn-test.pdf'),
+    jsonb_build_object('kind', 'challan', 'name', 'challan.pdf', 'path', p_order::text || '/receipt-challan-test.pdf'))
 $$;
 
 grant execute on all functions in schema tests to authenticated, anon;

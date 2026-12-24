@@ -3,7 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ArrowLeft, FileText, Lock, Pencil, Snowflake, Trash2, UserPlus } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  FileText,
+  Lock,
+  Pencil,
+  Snowflake,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 
 import { projectLinkModules } from "@/core/modules/registry";
 import { Button } from "@/components/ui/button";
@@ -330,6 +339,13 @@ export function ProjectDetail({
                     </Button>
                   );
                 })}
+                {links.some((r) => r.id === "procurement.order") && (
+                  <Button asChild size="sm" variant="outline">
+                    <a href={`/projects/${project.id}/orders/export`} download>
+                      <Download className="size-4" /> Export released POs
+                    </a>
+                  </Button>
+                )}
               </div>
             </CardHeader>
           </Card>

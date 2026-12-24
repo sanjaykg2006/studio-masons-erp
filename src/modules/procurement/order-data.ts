@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/core/supabase/server";
+import type { ReleasedOrder } from "@/modules/procurement/po-export";
 import type { OrderDetail, OrderLine, OrderSummary } from "@/modules/procurement/types";
 
 /** The purchase orders on a project (RLS-gated by procurement.order:read). */
@@ -55,6 +56,15 @@ export async function getOrder(
   return { order, lines: (lines ?? []) as OrderLine[] };
 }
 
+/** The project's released POs with their lines, for the Excel export. */
+export async function listReleasedOrders(projectId: string): Promise<ReleasedOrder[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("project_released_orders", { p_project: projectId });
+  // An empty file would read as "nothing released", so don't hide a failure.
+  if (error) throw new Error(`Could not load the released POs: ${error.message}`);
+  return (data ?? []) as ReleasedOrder[];
+}
+
 /** One goods receipt on a PO, with what arrived and the bill it was under. */
 export type OrderReceipt = {
   id: string;
@@ -69,8 +79,8 @@ export type OrderReceipt = {
   /** A bill number typed in when the invoice was not yet booked. */
   invoice_no: string | null;
   lines: { description: string; unit: string | null; qty_received: number }[];
-  /** The GRN first (absent on receipts recorded before GRNs were required), then extras. */
-  files: { id: string; kind: "grn" | "extra"; name: string }[];
+  /** GRN, challan, then extras. Receipts from before either was required may lack it. */
+  files: { id: string; kind: "grn" | "challan" | "extra"; name: string }[];
 };
 
 /** The full receipt history for a PO, newest first. */

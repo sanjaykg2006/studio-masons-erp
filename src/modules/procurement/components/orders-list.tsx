@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ORDER_STATUS_LABEL,
@@ -40,13 +41,22 @@ export function OrdersList({
         <ArrowLeft className="size-4" /> {projectName}
       </Link>
 
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Purchase orders</h1>
-        <p className="text-muted-foreground">
-          One PO per vendor, created from an approved intent. Finance and the Director
-          sign off, then the Procurement Manager releases it; goods are received
-          against it.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Purchase orders</h1>
+          <p className="text-muted-foreground">
+            One PO per vendor, created from an approved intent. Finance and the Director
+            sign off, then the Procurement Manager releases it; goods are received
+            against it.
+          </p>
+        </div>
+        {orders.some((o) => o.status !== "draft" && o.status !== "cancelled") && (
+          <Button asChild size="sm" variant="outline">
+            <a href={`/projects/${projectId}/orders/export`} download>
+              <Download className="size-4" /> Export released POs
+            </a>
+          </Button>
+        )}
       </div>
 
       <Card>

@@ -1,7 +1,7 @@
 -- Purchase orders: generating, approving, releasing, receiving and cancelling.
 begin;
 \ir _helpers.psql
-select plan(37);
+select plan(41);
 
 -- ── Setup ────────────────────────────────────────────────────────────────────
 select tests.person('buyer', tests.role('T Buyer', array[
@@ -118,11 +118,14 @@ select throws_ok(format($$select public.record_receipt(%L, null, '', %L::jsonb)$
                         pg_temp.v('po'), tests.receive(tests.order_line(pg_temp.v('po')), 4)),
   'Attach the GRN for this delivery', 'a receipt needs its GRN');
 select throws_ok(format($$select public.record_receipt(%L, null, '', %L::jsonb, null, null, %L::jsonb)$$,
+                        pg_temp.v('po'), tests.receive(tests.order_line(pg_temp.v('po')), 4), tests.grn(pg_temp.v('po')) - 1),
+  'Attach the delivery challan', 'and the vendor''s challan');
+select throws_ok(format($$select public.record_receipt(%L, null, '', %L::jsonb, null, null, %L::jsonb)$$,
                         pg_temp.v('po'), tests.receive(tests.order_line(pg_temp.v('po')), 11), tests.grn(pg_temp.v('po'))),
   'Received quantity exceeds the ordered quantity on a line', 'more than was ordered cannot be received');
 select throws_ok(format($$select public.record_receipt(%L, null, '', %L::jsonb, null, null, %L::jsonb)$$,
                         pg_temp.v('po'), tests.receive(tests.order_line(pg_temp.v('po')), 4),
-                        jsonb_build_array(jsonb_build_object('kind', 'grn', 'name', 'g.pdf', 'path', 'elsewhere/g.pdf'))),
+                        jsonb_set(tests.grn(pg_temp.v('po')), '{0,path}', '"elsewhere/g.pdf"')),
   'Invalid file path', 'a GRN must be stored under its own PO');
 
 insert into t values ('r1', public.record_receipt(pg_temp.v('po'), null, '', tests.receive(tests.order_line(pg_temp.v('po')), 4),
@@ -134,6 +137,13 @@ select is((select status::text from public.procurement_orders where id = pg_temp
 select tests.login('buyer');
 select throws_ok(format($$select public.add_receipt_files(%L, %L::jsonb)$$, pg_temp.v('r1'), tests.grn(pg_temp.v('po'))),
   'This receipt already has a GRN; it cannot be replaced', 'a GRN can never be swapped');
+select throws_ok(format($$select public.add_receipt_files(%L, %L::jsonb)$$, pg_temp.v('r1'), tests.grn(pg_temp.v('po')) - 0),
+  'This receipt already has a challan; it cannot be replaced', 'nor a challan');
+select is((select (x.lines -> 0 ->> 'qty_received')::numeric from public.project_released_orders(pg_temp.v('project')) x limit 1), 4::numeric,
+  'the export lists the released PO with what has arrived');
+select tests.login('outsider');
+select is((select count(*)::int from public.project_released_orders(pg_temp.v('project'))), 0, 'and nothing to someone outside the project');
+select tests.login('buyer');
 select lives_ok(format($$select public.record_receipt(%L, null, '', %L::jsonb, null, null, %L::jsonb)$$,
                        pg_temp.v('po'), tests.receive(tests.order_line(pg_temp.v('po')), 6), tests.grn(pg_temp.v('po'))),
   'the rest of the delivery can be received');

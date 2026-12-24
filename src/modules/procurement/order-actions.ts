@@ -301,11 +301,11 @@ export async function rejectOrderCancel(projectId: string, orderId: string): Pro
   return ok;
 }
 
-type ReceiptFile = { kind: "grn" | "extra"; name: string; path: string };
+type ReceiptFile = { kind: "grn" | "challan" | "extra"; name: string; path: string };
 
 /**
- * Upload the receipt files a form carries — the GRN under "grn", extras under
- * "extras" — into the PO's folder. On any failure the files already uploaded are
+ * Upload the receipt files a form carries — the GRN under "grn", the challan
+ * under "challan", extras under "extras" — into the PO's folder. On any failure the files already uploaded are
  * removed again, so nothing is left behind unreferenced.
  */
 async function uploadReceiptFiles(
@@ -313,8 +313,10 @@ async function uploadReceiptFiles(
   formData: FormData
 ): Promise<{ ok: true; files: ReceiptFile[] } | { ok: false; error: string }> {
   const grn = await takeUpload(formData, "grn");
+  const challan = await takeUpload(formData, "challan");
   const picked = [
     ...(grn && grn.size > 0 ? [{ kind: "grn" as const, file: grn }] : []),
+    ...(challan && challan.size > 0 ? [{ kind: "challan" as const, file: challan }] : []),
     ...(await takeUploads(formData, "extras"))
       .filter((f) => f.size > 0)
       .map((file) => ({ kind: "extra" as const, file })),
@@ -345,7 +347,8 @@ async function removeReceiptFiles(files: ReceiptFile[]) {
 
 /**
  * Record a (partial) goods receipt against a released PO. The form must carry
- * the GRN under "grn"; extra files (photos, challan) go under "extras".
+ * the GRN under "grn" and the vendor's challan under "challan"; photos go under
+ * "extras".
  */
 export async function recordReceipt(
   projectId: string,
@@ -364,9 +367,10 @@ export async function recordReceipt(
 
   const uploaded = await uploadReceiptFiles(orderId, formData);
   if (!uploaded.ok) return uploaded;
-  if (!uploaded.files.some((f) => f.kind === "grn")) {
+  const has = (kind: ReceiptFile["kind"]) => uploaded.files.some((f) => f.kind === kind);
+  if (!has("grn") || !has("challan")) {
     await removeReceiptFiles(uploaded.files);
-    return fail("Attach the GRN for this delivery.");
+    return fail(has("grn") ? "Attach the delivery challan." : "Attach the GRN for this delivery.");
   }
 
   const supabase = await createClient();
@@ -389,8 +393,8 @@ export async function recordReceipt(
 }
 
 /**
- * Attach files to a receipt already saved: the GRN when it has none yet (older
- * receipts), or more extras. Add-only — nothing is ever replaced.
+ * Attach files to a receipt already saved: the GRN or challan when it has none
+ * yet (older receipts), or more extras. Add-only — nothing is ever replaced.
  */
 export async function addReceiptFiles(
   projectId: string,

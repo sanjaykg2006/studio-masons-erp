@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysOverdue, summarizePettyCash, todayInIndia } from "@/modules/pettycash/analytics";
+import { summarizePettyCash, todayInIndia } from "@/modules/pettycash/analytics";
 import type { PettyCashEntry } from "@/modules/pettycash/types";
 
 const entry = (over: Partial<PettyCashEntry>): PettyCashEntry => ({
@@ -24,7 +24,6 @@ const entry = (over: Partial<PettyCashEntry>): PettyCashEntry => ({
   can_approve: false,
   can_pay: false,
   can_reject: false,
-  due_date: null,
   paid_at: null,
   ...over,
 });
@@ -37,60 +36,22 @@ describe("todayInIndia", () => {
   });
 });
 
-describe("daysOverdue", () => {
-  const today = "2026-09-11";
-
-  it("counts whole days past the due date for an open claim", () => {
-    expect(daysOverdue(entry({ due_date: "2026-09-08" }), today)).toBe(3);
-    expect(daysOverdue(entry({ due_date: "2026-09-08", status: "pending_accounts" }), today)).toBe(3);
-  });
-
-  it("is 0 on or before the due date", () => {
-    expect(daysOverdue(entry({ due_date: today }), today)).toBe(0);
-    expect(daysOverdue(entry({ due_date: "2026-09-20" }), today)).toBe(0);
-  });
-
-  it("is 0 without a due date, or once paid or rejected", () => {
-    expect(daysOverdue(entry({ due_date: null }), today)).toBe(0);
-    expect(daysOverdue(entry({ due_date: "2026-09-01", status: "paid" }), today)).toBe(0);
-    expect(daysOverdue(entry({ due_date: "2026-09-01", status: "rejected" }), today)).toBe(0);
-  });
-});
-
 describe("summarizePettyCash", () => {
-  const today = "2026-09-11";
-  const s = summarizePettyCash(
-    [
-      entry({ amount: 500, due_date: "2026-09-01" }), // 10 days overdue
-      entry({ amount: 200, due_date: "2026-09-09" }), // 2 overdue
-      entry({ amount: 300, due_date: "2026-09-15", status: "pending_accounts" }), // due soon
-      entry({ amount: 50, due_date: "2026-10-30" }), // open, not soon
-      entry({ amount: 70 }), // open, no due date
-      entry({ amount: 400, status: "paid", due_date: "2026-09-05", paid_at: "2026-09-07T06:00:00Z" }), // paid late
-      entry({ amount: 90, status: "paid", paid_at: "2026-08-30T06:00:00Z" }), // last month
-      entry({ amount: 999, status: "rejected", due_date: "2026-09-01" }),
-    ],
-    today
-  );
-
-  it("totals open, overdue and due-soon claims", () => {
-    expect(s.open).toEqual({ count: 5, amount: 1120 });
-    expect(s.overdue).toEqual({ count: 2, amount: 700, oldestDays: 10 });
-    expect(s.dueSoon).toEqual({ count: 1, amount: 300 });
-  });
-
-  it("splits open claims by the step they wait on", () => {
-    expect(s.stages.map((x) => [x.status, x.count, x.amount])).toEqual([
-      ["pending_approval", 4, 820],
-      ["pending_accounts", 1, 300],
-    ]);
-  });
-
-  it("counts this month's payments and the late ones", () => {
-    expect(s.paidThisMonth).toEqual({ count: 1, amount: 400, late: 1 });
-  });
-
-  it("lists the most overdue first", () => {
-    expect(s.mostOverdue.map((e) => e.overdueDays)).toEqual([10, 2]);
+  it("totals what waits for approval, for payment, and what was paid this month", () => {
+    const s = summarizePettyCash(
+      [
+        entry({ amount: 500 }),
+        entry({ amount: 70 }),
+        entry({ amount: 300, status: "pending_accounts" }),
+        entry({ amount: 400, status: "paid", paid_at: "2026-09-07T06:00:00Z" }),
+        entry({ amount: 90, status: "paid", paid_at: "2026-08-30T06:00:00Z" }), // last month
+        entry({ amount: 60, status: "paid", paid_at: "2026-08-31T20:00:00Z" }), // 1 Sep in India
+        entry({ amount: 999, status: "rejected" }),
+      ],
+      "2026-09-11"
+    );
+    expect(s.awaitingApproval).toEqual({ count: 2, amount: 570 });
+    expect(s.awaitingPayment).toEqual({ count: 1, amount: 300 });
+    expect(s.paidThisMonth).toEqual({ count: 2, amount: 460 });
   });
 });

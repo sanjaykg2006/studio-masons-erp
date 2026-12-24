@@ -10,6 +10,14 @@ export async function listPettyCashEntries(): Promise<PettyCashEntry[]> {
   return (data ?? []) as PettyCashEntry[];
 }
 
+/** Whether the caller's job title files petty cash (Directors). Full access does
+ * not stand in for it, so this asks the database rather than can(). */
+export async function canFilePettyCash(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("can_file_pettycash");
+  return data === true;
+}
+
 /** Whether the caller sees everyone's entries, not just their own: "See all
  * claims" or Pay — the same rule as pettycash_sees_all(). Whoever an approval
  * stage is waiting on sees that one claim through its own policy. */

@@ -27,7 +27,7 @@ create function pg_temp.claim(p_key text, p_amount numeric) returns uuid languag
 declare v uuid;
 begin
   perform tests.login(p_key);
-  v := public.create_pettycash(null, null, 'reimbursement', p_amount, 'Test claim', current_date, null);
+  v := public.create_pettycash(null, null, 'expense', p_amount, 'Test claim', current_date, 'test/bill.pdf');
   perform tests.logout();
   return v;
 end $$;

@@ -540,14 +540,15 @@ const CLAIMS = [
   ["fuel", "site", "Travel", 1200, "Fuel, site visits this week", thisMonth(12), "paid", A, thisMonth(8)],
   ["snacks", "staff", "Food", 450, "Tea and snacks, team review", -34, "paid", null, -30],
   ["personal", "staff", "Misc", 2100, "Phone cover and charger", -8, "rejected", null],
+  ["pooja", "director", "Misc", 1500, "Site pooja at Green Meadows", -3, "pending_approval", A],
 ];
 await upsert("pettycash_entries", await Promise.all(CLAIMS.map(async ([key, who, cat, amount, description, spent, status, project_id, paid]) => {
   const file = await store("pettycash-docs", `voucher/${id(`voucher-${key}`)}.pdf`, "Cash voucher", [description, `Rs. ${amount}`, day(spent)]);
-  return { id: id(`petty-${key}`), created_by: uid[who], project_id, category_id: category(cat), kind: "reimbursement", amount, description, spent_on: day(spent),
-    file_path: file.path, status, created_at: at(spent, "19:00"), due_date: day(spent + 10),
+  return { id: id(`petty-${key}`), created_by: uid[who], project_id, category_id: category(cat), kind: who === "director" ? "reimbursement" : "expense", amount, description, spent_on: day(spent),
+    file_path: file.path, status, created_at: at(spent, "19:00"),
     paid_by: paid == null ? null : uid.accounts, paid_at: paid == null ? null : at(paid, "15:30"),
     rejected_by: status === "rejected" ? uid.cofounder : null, rejected_at: status === "rejected" ? at(spent + 1) : null,
-    reject_reason: status === "rejected" ? "Personal expense, not a project or office cost" : null };
+    reject_reason: status === "rejected" ? "For your own use, not a project or office cost" : null };
 })));
 
 // ── Change orders ───────────────────────────────────────────────────────────
@@ -653,7 +654,8 @@ approval("pettycash", "petty-taxi", "site", A, 640, -1, 0);
 approval("pettycash", "petty-lunch", "pm", B, 1850, -2, 1);
 for (const [k, who, amount, when, p] of [["print", "designer", 780, -5, B], ["courier", "buyer", 320, thisMonth(9), null], ["fuel", "site", 1200, thisMonth(12), A], ["snacks", "staff", 450, -34, null]])
   approval("pettycash", `petty-${k}`, who, p, amount, when, "all");
-approval("pettycash", "petty-personal", "staff", null, 2100, -8, 0, "Personal expense, not a project or office cost");
+approval("pettycash", "petty-personal", "staff", null, 2100, -8, 0, "For your own use, not a project or office cost");
+approval("pettycash", "petty-pooja", "director", A, 1500, -3, 0);
 approval("change_order", "change-a1", "pm", A, null, -2, 0);
 approval("change_order", "change-a2", "pm", A, null, -48, "all");
 approval("change_order", "change-b1", "pm", B, null, -21, 0, "Would fail the acoustic target in the brief");

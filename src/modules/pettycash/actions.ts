@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/core/supabase/server";
 import { createAdminClient } from "@/core/supabase/admin";
 import { authorize } from "@/core/rbac/can";
-import { takeUpload } from "@/core/uploads/server";
+import { hasUpload, takeUpload } from "@/core/uploads/server";
 import { logAudit } from "@/modules/audit/log";
 import { validatePettyCash } from "@/modules/pettycash/validation";
 import { todayInIndia } from "@/modules/pettycash/analytics";
@@ -19,18 +19,15 @@ const fail = (error: string): ActionResult => ({ ok: false, error });
 
 const refresh = () => revalidatePath("/pettycash");
 
-/** Any authenticated employee logs a spend. FormData carries the optional voucher. */
+/**
+ * File a personal expense (anyone, with its bill) or petty cash (Directors).
+ * FormData carries the bill or voucher.
+ */
 export async function createPettyCash(formData: FormData): Promise<ActionResult> {
   const amount = parseFloat(String(formData.get("amount") ?? "0"));
-  const kind = String(formData.get("kind") ?? "reimbursement");
+  const kind = String(formData.get("kind") ?? "expense");
   const spentOn = String(formData.get("spent_on") ?? "");
-  const dueDate = String(formData.get("due_date") ?? "");
-  const invalid = validatePettyCash({
-    amount,
-    kind,
-    spentOn: spentOn || todayInIndia(),
-    dueDate,
-  });
+  const invalid = validatePettyCash({ amount, kind, hasFile: hasUpload(formData, "file") });
   if (invalid) return fail(invalid);
   const projectId = String(formData.get("project_id") ?? "") || null;
   const categoryId = String(formData.get("category_id") ?? "") || null;
@@ -57,15 +54,18 @@ export async function createPettyCash(formData: FormData): Promise<ActionResult>
     p_kind: kind,
     p_amount: amount,
     p_description: description,
-    p_spent_on: spentOn || null,
+    p_spent_on: spentOn || todayInIndia(),
     p_file: filePath,
-    p_due_date: dueDate || null,
   });
   if (error) {
     if (filePath) await createAdminClient().storage.from(DOCS_BUCKET).remove([filePath]);
     return fail(error.message);
   }
-  await logAudit("pettycash.create", "Logged a petty-cash spend", { amount });
+  await logAudit(
+    "pettycash.create",
+    kind === "expense" ? "Filed a personal expense" : "Filed petty cash",
+    { amount }
+  );
   refresh();
   return ok;
 }

@@ -29,8 +29,13 @@ import {
   savePettyCashCategory,
   setPettyCashCategoryActive,
 } from "@/modules/pettycash/actions";
-import { daysOverdue, summarizePettyCash } from "@/modules/pettycash/analytics";
+import { validatePettyCash } from "@/modules/pettycash/validation";
+import { summarizePettyCash } from "@/modules/pettycash/analytics";
 import { PettyCashSummaryPanel } from "@/modules/pettycash/components/pettycash-summary";
+
+/** Personal expenses are everyone's; petty cash is filed by Directors. */
+type Tab = "expenses" | "pettycash";
+const tabOf = (e: PettyCashEntry): Tab => (e.kind === "expense" ? "expenses" : "pettycash");
 
 type Result = { ok: true } | { ok: false; error: string };
 const field = "border-input bg-background h-9 rounded-md border px-2 text-sm";
@@ -45,11 +50,12 @@ const STATUS_TONE: Record<PettyCashStatus, string> = {
 };
 
 export function PettyCashView({
-  entries,
+  entries: all,
   categories,
   projects,
   canManageCategories,
   seesAll,
+  canFilePettyCash,
   today,
 }: {
   entries: PettyCashEntry[];
@@ -58,7 +64,9 @@ export function PettyCashView({
   canManageCategories: boolean;
   /** Sees everyone's entries (Billing / Accounts / MD), not just their own. */
   seesAll: boolean;
-  /** Today in India (YYYY-MM-DD), from the server — drives the overdue counts. */
+  /** Holds a job title that files petty cash. */
+  canFilePettyCash: boolean;
+  /** Today in India (YYYY-MM-DD), from the server. */
   today: string;
 }) {
   const router = useRouter();
@@ -66,6 +74,13 @@ export function PettyCashView({
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [managing, setManaging] = useState(false);
+
+  // Petty cash shows only to people who file, approve, pay or oversee it.
+  const showPettyCash = canFilePettyCash || seesAll || all.some((e) => tabOf(e) === "pettycash");
+  const [chosen, setChosen] = useState<Tab>(canFilePettyCash ? "pettycash" : "expenses");
+  const tab: Tab = showPettyCash ? chosen : "expenses";
+  const entries = all.filter((e) => tabOf(e) === tab);
+  const canAdd = tab === "expenses" || canFilePettyCash;
 
   const run = (fn: () => Promise<Result>, after?: () => void) =>
     startTransition(async () => {
@@ -97,26 +112,25 @@ export function PettyCashView({
   };
 
   const remove = (e: PettyCashEntry) => {
-    if (!confirm("Remove this petty-cash entry?")) return;
+    if (!confirm("Remove this claim?")) return;
     run(() => deletePettyCash(e.id));
   };
 
   const exportMine = () => {
     const mine = entries.filter((e) => e.mine);
     const headers = [
-      "Date", "Category", "Type", "Project", "Amount", "Status", "Pay by", "Days overdue", "Description",
+      "Date", "Category", "Type", "Project", "Amount", "Status", "Description",
     ];
     const rows = mine.map((e) => [
       e.spent_on, e.category_name ?? "", KIND_LABEL[e.kind], e.project_name ?? "Company",
-      e.amount, PETTYCASH_STATUS_LABEL[e.status], e.due_date ?? "", daysOverdue(e, today) || "",
-      e.description ?? "",
+      e.amount, PETTYCASH_STATUS_LABEL[e.status], e.description ?? "",
     ]);
     const csv = [headers, ...rows]
       .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
       .join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    a.download = "my-petty-cash.csv";
+    a.download = tab === "expenses" ? "my-personal-expenses.csv" : "my-petty-cash.csv";
     a.click();
   };
 
@@ -124,10 +138,13 @@ export function PettyCashView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Petty Cash</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {showPettyCash ? "Expenses & Petty Cash" : "Personal expenses"}
+          </h1>
           <p className="text-muted-foreground">
-            Log a small spend and claim it. It goes through its approval stages,
-            then Accounts pays.
+            {tab === "expenses"
+              ? "Paid for something for work? Claim it here with the bill. Once it is approved, Accounts pays you back."
+              : "Petty cash is filed by Directors. Once it is approved, Accounts pays it."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -139,19 +156,52 @@ export function PettyCashView({
               Categories
             </Button>
           )}
-          <Button size="sm" onClick={() => setAdding((a) => !a)}>
-            <Plus className="size-4" /> Log spend
-          </Button>
+          {canAdd && (
+            <Button size="sm" onClick={() => setAdding((a) => !a)}>
+              <Plus className="size-4" /> {tab === "expenses" ? "Add expense" : "Add petty cash"}
+            </Button>
+          )}
         </div>
       </div>
+
+      {showPettyCash && (
+        <div className="flex flex-wrap gap-1 border-b">
+          {(["expenses", "pettycash"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={tab === t}
+              onClick={() => {
+                setChosen(t);
+                setAdding(false);
+                setError(null);
+              }}
+              className={cn(
+                "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
+                tab === t
+                  ? "border-foreground text-foreground"
+                  : "text-muted-foreground hover:text-foreground border-transparent"
+              )}
+            >
+              {t === "expenses" ? "Personal expenses" : "Petty cash"}{" "}
+              <span className="text-muted-foreground text-xs">
+                ({all.filter((e) => tabOf(e) === t).length})
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {entries.length > 0 && (
         <PettyCashSummaryPanel
           summary={summarizePettyCash(entries, today)}
-          title={seesAll ? "All petty cash" : "Your petty cash"}
-          showWho={seesAll}
+          title={
+            tab === "expenses"
+              ? seesAll ? "All personal expenses" : "Your personal expenses"
+              : seesAll ? "All petty cash" : "Your petty cash"
+          }
         />
       )}
 
@@ -159,8 +209,10 @@ export function PettyCashView({
         <CategoryManager categories={categories} pending={pending} run={run} />
       )}
 
-      {adding && (
+      {adding && canAdd && (
         <LogForm
+          key={tab}
+          personal={tab === "expenses"}
           categories={categories.filter((c) => c.active)}
           projects={projects}
           today={today}
@@ -177,7 +229,7 @@ export function PettyCashView({
       <Card>
         <CardContent className="pt-6">
           {entries.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No petty-cash entries yet.</p>
+            <p className="text-muted-foreground text-sm">{tab === "expenses" ? "No personal expenses yet." : "No petty cash yet."}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -187,7 +239,6 @@ export function PettyCashView({
                     <th className="py-2 font-medium">Who / Category</th>
                     <th className="py-2 font-medium">Project</th>
                     <th className="py-2 font-medium">Amount</th>
-                    <th className="py-2 font-medium">Due</th>
                     <th className="py-2 font-medium">Status</th>
                     <th className="py-2" />
                   </tr>
@@ -200,15 +251,13 @@ export function PettyCashView({
                         <td className="py-2">
                           <div className="font-medium">{e.category_name ?? "—"}</div>
                           <div className="text-muted-foreground text-xs">
-                            {e.mine ? "You" : e.created_name ?? "—"} · {KIND_LABEL[e.kind]}
+                            {e.mine ? "You" : e.created_name ?? "—"}
+                            {e.kind !== "expense" && ` · ${KIND_LABEL[e.kind]}`}
                           </div>
                           {e.description && <div className="max-w-72 text-xs break-words">{e.description}</div>}
                         </td>
                         <td className="text-muted-foreground py-2">{e.project_name ?? "Company"}</td>
                         <td className="py-2">{inr(e.amount)}</td>
-                        <td className="py-2">
-                          <DueCell entry={e} today={today} />
-                        </td>
                         <td className="py-2">
                           <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", STATUS_TONE[e.status])}>
                             {e.status === "pending_approval" && e.stage_label
@@ -281,23 +330,8 @@ export function PettyCashView({
   );
 }
 
-/** The pay-by date, and how late an open claim is once it passes. */
-function DueCell({ entry, today }: { entry: PettyCashEntry; today: string }) {
-  if (!entry.due_date) return <span className="text-muted-foreground">—</span>;
-  const late = daysOverdue(entry, today);
-  return (
-    <>
-      <div className="text-muted-foreground">{entry.due_date}</div>
-      {late > 0 && (
-        <div className="text-destructive text-xs font-medium">
-          {late} day{late === 1 ? "" : "s"} overdue
-        </div>
-      )}
-    </>
-  );
-}
-
 function LogForm({
+  personal,
   categories,
   projects,
   today,
@@ -306,6 +340,8 @@ function LogForm({
   onCancel,
   onDone,
 }: {
+  /** A personal expense (bill compulsory), rather than petty cash. */
+  personal: boolean;
   categories: PettyCashCategory[];
   projects: ProjectOption[];
   today: string;
@@ -316,27 +352,23 @@ function LogForm({
 }) {
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [kind, setKind] = useState("reimbursement");
+  const [kind, setKind] = useState(personal ? "expense" : "reimbursement");
   const [projectId, setProjectId] = useState("");
   const [spentOn, setSpentOn] = useState("");
-  const [dueDate, setDueDate] = useState("");
   const [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [submitting, startSubmit] = useTransition();
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!(parseFloat(amount || "0") > 0)) return onError("Enter an amount.");
-    if (dueDate && dueDate < (spentOn || today)) {
-      return onError("The pay-by date can't be before the date of the spend.");
-    }
+    const problem = validatePettyCash({ amount: parseFloat(amount || "0"), kind, hasFile: !!file });
+    if (problem) return onError(problem);
     const fd = new FormData();
     fd.set("amount", amount);
     fd.set("category_id", categoryId);
     fd.set("kind", kind);
     fd.set("project_id", projectId);
     fd.set("spent_on", spentOn);
-    fd.set("due_date", dueDate);
     fd.set("description", description);
     if (file) fd.set("file", file);
     startSubmit(async () => {
@@ -349,7 +381,7 @@ function LogForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Log a spend</CardTitle>
+        <CardTitle className="text-base">{personal ? "New personal expense" : "New petty cash"}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="space-y-2">
@@ -361,10 +393,12 @@ function LogForm({
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
-            <select className={cn(field, "sm:w-40")} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Type">
-              <option value="reimbursement">Reimbursement</option>
-              <option value="float">Cash float</option>
-            </select>
+            {!personal && (
+              <select className={cn(field, "sm:w-40")} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Type">
+                <option value="reimbursement">Reimbursement</option>
+                <option value="float">Cash float</option>
+              </select>
+            )}
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <select className={cn(field, "sm:flex-1")} value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project">
@@ -377,14 +411,13 @@ function LogForm({
               Spent on
               <input type="date" className={field} value={spentOn} max={today} onChange={(e) => setSpentOn(e.target.value)} aria-label="Date spent" />
             </label>
-            <label className="text-muted-foreground flex items-center gap-2 text-xs">
-              Pay by (optional)
-              <input type="date" className={field} value={dueDate} min={spentOn || today} onChange={(e) => setDueDate(e.target.value)} aria-label="Pay by date" />
-            </label>
           </div>
           <Input placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} aria-label="Description" />
           <div className="flex flex-wrap items-center gap-2">
-            <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-muted-foreground text-xs" aria-label="Voucher" />
+            <label className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-2 text-xs">
+              {personal ? "Bill or receipt (required)" : "Voucher (optional)"}
+              <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="min-w-0" />
+            </label>
             <Button type="submit" size="sm" disabled={pending || submitting}>Submit</Button>
             <Button type="button" size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
           </div>
@@ -407,7 +440,7 @@ function CategoryManager({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Petty-cash categories</CardTitle>
+        <CardTitle className="text-base">Expense and petty-cash categories</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <form

@@ -11,7 +11,9 @@ export type PettyCashStatus =
   | "pending_billing"
   | "pending_md";
 
-export type PettyCashKind = "reimbursement" | "float";
+/** "expense" is a personal expense anyone may file; the rest are petty cash,
+ * which only Directors file (0118). */
+export type PettyCashKind = "expense" | "reimbursement" | "float";
 
 export const PETTYCASH_STATUS_LABEL: Record<PettyCashStatus, string> = {
   pending_approval: "Awaiting approval",
@@ -23,6 +25,7 @@ export const PETTYCASH_STATUS_LABEL: Record<PettyCashStatus, string> = {
 };
 
 export const KIND_LABEL: Record<PettyCashKind, string> = {
+  expense: "Personal expense",
   reimbursement: "Reimbursement",
   float: "Cash float",
 };
@@ -52,8 +55,6 @@ export type PettyCashEntry = {
   /** The viewer may pay (or reject at payment) — the fixed Accounts step. */
   can_pay: boolean;
   can_reject: boolean;
-  /** The pay-by date set when logging it (optional). */
-  due_date: string | null;
   paid_at: string | null;
 };
 

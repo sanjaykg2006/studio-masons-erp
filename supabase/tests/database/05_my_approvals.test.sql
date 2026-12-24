@@ -79,7 +79,7 @@ select ok(pg_temp.sees(pg_temp.v('order')), 'and reaches the next approver''s');
 
 -- ── Everyone else ────────────────────────────────────────────────────────────
 select tests.login('cofounder');
-insert into t values ('own', public.create_pettycash(null, null, 'reimbursement', 100, 'My own', current_date, null));
+insert into t values ('own', public.create_pettycash(null, null, 'expense', 100, 'My own', current_date, 'test/bill.pdf'));
 select ok(not pg_temp.sees(pg_temp.v('own')), 'your own request never waits on you');
 select tests.login('admin');
 select is((select count(*)::int from public.my_waiting_approvals()), 0,

@@ -53,10 +53,13 @@ export const APPROVAL_FLOWS: ApprovalFlow[] = [
   {
     id: "pettycash",
     engineId: "pettycash",
-    label: "Petty Cash claim",
-    where: "Petty Cash",
+    label: "Petty cash or personal expense",
+    where: "Expenses & Petty Cash",
     steps: [
-      { label: "Log a claim", rule: "Anyone signed in — no tick needed." },
+      {
+        label: "File a claim",
+        rule: "Anyone files a personal expense, with its bill. Petty cash needs the Petty Cash · File tick on the job title (Directors).",
+      },
       { label: "Approval stages", stages: true },
       {
         label: "Pay",

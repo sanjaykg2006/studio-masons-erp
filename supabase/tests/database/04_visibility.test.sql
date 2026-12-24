@@ -37,9 +37,9 @@ insert into public.project_members (project_id, user_id, role_id) values
 insert into public.error_logs (source, context, message) values ('server', 'test', 'boom');
 insert into public.audit_log (actor_id, action, summary) values (tests.uid('it'), 'test.action', 'Did a test thing');
 select tests.login('staff');
-select public.create_pettycash(null, null, 'reimbursement', 100, 'Mine', current_date, null);
+select public.create_pettycash(null, null, 'expense', 100, 'Mine', current_date, 'test/bill.pdf');
 select tests.login('colleague');
-select public.create_pettycash(null, null, 'reimbursement', 200, 'Theirs', current_date, null);
+select public.create_pettycash(null, null, 'expense', 200, 'Theirs', current_date, 'test/bill.pdf');
 select tests.logout();
 
 -- Rows of a table the current user can see; refused outright counts as none.

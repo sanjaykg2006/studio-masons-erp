@@ -1,28 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, type FormEvent, useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { Check, Pause, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 
+import { sendWithFiles } from "@/core/uploads/client";
 import { cn } from "@/lib/utils";
 import type { RejectionNote } from "@/modules/access/rejection-notes";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import {
   VENDOR_STATUS_LABEL,
   VENDOR_TYPE_LABEL,
   type Vendor,
-  type VendorInput,
   type VendorStatus,
-  type VendorType,
 } from "@/modules/procurement/types";
 import {
   createVendor,
@@ -32,6 +24,9 @@ import {
   setVendorStatus,
   updateVendor,
 } from "@/modules/procurement/actions";
+import { VendorForm } from "@/modules/procurement/components/vendor-form";
+import { VendorPapersButton } from "@/modules/procurement/components/vendor-papers";
+import { neededPapers } from "@/modules/procurement/vendor-papers";
 
 const STATUS_TONE: Record<VendorStatus, string> = {
   draft: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
@@ -39,31 +34,9 @@ const STATUS_TONE: Record<VendorStatus, string> = {
   rejected: "bg-muted text-muted-foreground",
 };
 
-const field = "border-input bg-background h-9 rounded-md border px-2 text-sm";
-
-const EMPTY: VendorInput = {
-  name: "",
-  type: "supplier",
-  trade: "",
-  contact_name: "",
-  contact_phone: "",
-  contact_email: "",
-  address: "",
-  gst: "",
-  pan: "",
-};
-
-const toInput = (v: Vendor): VendorInput => ({
-  name: v.name,
-  type: v.type,
-  trade: v.trade ?? "",
-  contact_name: v.contact_name ?? "",
-  contact_phone: v.contact_phone ?? "",
-  contact_email: v.contact_email ?? "",
-  address: v.address ?? "",
-  gst: v.gst ?? "",
-  pan: v.pan ?? "",
-});
+const papersComplete = (v: Vendor) =>
+  v.ownership !== null &&
+  neededPapers({ ownership: v.ownership, no_msme: v.no_msme }).every((k) => v.papers.includes(k));
 
 export function VendorDirectory({
   vendors,
@@ -134,11 +107,10 @@ export function VendorDirectory({
 
       {adding && canCreate && (
         <VendorForm
-          title="New vendor"
-          initial={EMPTY}
           pending={pending}
           onCancel={() => setAdding(false)}
-          onSubmit={(input) => run(() => createVendor(input), () => setAdding(false))}
+          onError={setError}
+          onSubmit={(fd) => run(() => sendWithFiles(fd, createVendor), () => setAdding(false))}
         />
       )}
 
@@ -167,6 +139,11 @@ export function VendorDirectory({
                         {v.projects.length > 0 && (
                           <span className="text-muted-foreground block text-[11px]">
                             On: {v.projects.join(", ")}
+                          </span>
+                        )}
+                        {!papersComplete(v) && (
+                          <span className="block text-[11px] text-amber-700 dark:text-amber-400">
+                            Documents missing
                           </span>
                         )}
                       </td>
@@ -207,6 +184,7 @@ export function VendorDirectory({
                       </td>
                       <td className="py-2">
                         <div className="flex items-center justify-end gap-1">
+                          {v.can_see_papers && <VendorPapersButton of="vendor" id={v.id} />}
                           {/* Waiting on its approval stages: decided there. */}
                           {v.status === "draft" && v.can_approve && v.approval_id && (
                             <>
@@ -307,12 +285,16 @@ export function VendorDirectory({
                       <tr>
                         <td colSpan={6} className="pb-3">
                           <VendorForm
-                            title={`Edit ${v.name}`}
-                            initial={toInput(v)}
+                            vendor={v}
+                            locked={v.status === "approved" && !canApprove}
                             pending={pending}
                             onCancel={() => setEditing(null)}
-                            onSubmit={(input) =>
-                              run(() => updateVendor(v.id, input), () => setEditing(null))
+                            onError={setError}
+                            onSubmit={(fd) =>
+                              run(
+                                () => sendWithFiles(fd, (sent) => updateVendor(v.id, sent)),
+                                () => setEditing(null)
+                              )
                             }
                           />
                         </td>
@@ -326,125 +308,5 @@ export function VendorDirectory({
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-/** The shared create/edit form. */
-function VendorForm({
-  title,
-  initial,
-  pending,
-  onSubmit,
-  onCancel,
-}: {
-  title: string;
-  initial: VendorInput;
-  pending: boolean;
-  onSubmit: (input: VendorInput) => void;
-  onCancel: () => void;
-}) {
-  const [form, setForm] = useState<VendorInput>(initial);
-  const set = (patch: Partial<VendorInput>) => setForm((f) => ({ ...f, ...patch }));
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onSubmit(form);
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-        <CardDescription>Only the name is required.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} className="space-y-2">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              placeholder="Vendor name"
-              value={form.name}
-              onChange={(e) => set({ name: e.target.value })}
-              className="sm:flex-1"
-              aria-label="Vendor name"
-            />
-            <select
-              className={cn(field, "sm:w-48")}
-              value={form.type}
-              onChange={(e) => set({ type: e.target.value as VendorType })}
-              aria-label="Vendor type"
-            >
-              {(["supplier", "subcontractor", "service"] as VendorType[]).map((t) => (
-                <option key={t} value={t}>
-                  {VENDOR_TYPE_LABEL[t]}
-                </option>
-              ))}
-            </select>
-            <Input
-              placeholder="Trade / category"
-              value={form.trade}
-              onChange={(e) => set({ trade: e.target.value })}
-              className="sm:w-56"
-              aria-label="Trade or category"
-            />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              placeholder="Contact name"
-              value={form.contact_name}
-              onChange={(e) => set({ contact_name: e.target.value })}
-              className="sm:flex-1"
-              aria-label="Contact name"
-            />
-            <Input
-              placeholder="Phone"
-              value={form.contact_phone}
-              onChange={(e) => set({ contact_phone: e.target.value })}
-              className="sm:w-48"
-              aria-label="Contact phone"
-            />
-            <Input
-              placeholder="Email"
-              type="email"
-              value={form.contact_email}
-              onChange={(e) => set({ contact_email: e.target.value })}
-              className="sm:w-56"
-              aria-label="Contact email"
-            />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              placeholder="GSTIN"
-              value={form.gst}
-              onChange={(e) => set({ gst: e.target.value })}
-              className="sm:w-56"
-              aria-label="Vendor GSTIN"
-            />
-            <Input
-              placeholder="PAN"
-              value={form.pan}
-              onChange={(e) => set({ pan: e.target.value })}
-              className="sm:w-48"
-              aria-label="Vendor PAN"
-            />
-            <textarea
-              placeholder="Registered address"
-              value={form.address}
-              onChange={(e) => set({ address: e.target.value })}
-              rows={2}
-              className={cn(field, "h-auto resize-y py-2 sm:flex-1")}
-              aria-label="Vendor address"
-            />
-          </div>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={onCancel}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
   );
 }

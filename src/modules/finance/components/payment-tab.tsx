@@ -18,6 +18,7 @@ import {
 import { RejectionLine } from "@/modules/access/components/rejection-note";
 import type { RejectionNote } from "@/modules/access/rejection-notes";
 import { decidePayment, markPaymentPaid } from "@/modules/finance/actions";
+import { VendorPapersButton } from "@/modules/procurement/components/vendor-papers";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -132,9 +133,12 @@ export function PaymentTab({
                             </>
                           )}
                           {p.status === "approved" && p.can_pay && (
-                            <Button size="sm" disabled={pending} onClick={() => run(() => markPaymentPaid(projectId, p.id))}>
-                              Mark paid
-                            </Button>
+                            <>
+                              <VendorPapersButton of="payment" id={p.id} label="Bank details" />
+                              <Button size="sm" disabled={pending} onClick={() => run(() => markPaymentPaid(projectId, p.id))}>
+                                Mark paid
+                              </Button>
+                            </>
                           )}
                         </div>
                       </td>

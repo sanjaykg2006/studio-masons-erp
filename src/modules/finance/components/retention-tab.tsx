@@ -14,6 +14,7 @@ import {
   markRetentionPaid,
   requestEarlyRetention,
 } from "@/modules/finance/actions";
+import { VendorPapersButton } from "@/modules/procurement/components/vendor-papers";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -92,9 +93,12 @@ export function RetentionTab({
                       <td className="py-2">
                         <div className="flex items-center justify-end gap-1">
                           {r.status === "held" && r.is_due && r.can_pay && (
-                            <Button size="sm" disabled={pending} onClick={() => run(() => markRetentionPaid(projectId, r.id))}>
-                              Mark paid
-                            </Button>
+                            <>
+                              <VendorPapersButton of="retention" id={r.id} label="Bank details" />
+                              <Button size="sm" disabled={pending} onClick={() => run(() => markRetentionPaid(projectId, r.id))}>
+                                Mark paid
+                              </Button>
+                            </>
                           )}
                           {r.status === "held" && !r.is_due && !r.early_requested && r.can_request_early && (
                             <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => requestEarlyRetention(projectId, r.id))}>

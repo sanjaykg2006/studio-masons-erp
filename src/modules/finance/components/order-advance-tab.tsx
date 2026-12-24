@@ -17,6 +17,7 @@ import {
   requestPoAdvance,
   setOrderTerms,
 } from "@/modules/finance/actions";
+import { VendorPapersButton } from "@/modules/procurement/components/vendor-papers";
 
 type Result = { ok: true } | { ok: false; error: string };
 const field = "border-input bg-background h-9 rounded-md border px-2 text-sm";
@@ -121,9 +122,12 @@ export function OrderAdvanceTab({
                           <td className="py-2">
                             <div className="flex items-center justify-end gap-1">
                               {advApproved && !advPaid && o.can_pay_advance && (
-                                <Button size="sm" disabled={pending} onClick={() => run(() => payPoAdvance(projectId, o.id))}>
-                                  Pay advance
-                                </Button>
+                                <>
+                                  <VendorPapersButton of="order" id={o.id} label="Bank details" />
+                                  <Button size="sm" disabled={pending} onClick={() => run(() => payPoAdvance(projectId, o.id))}>
+                                    Pay advance
+                                  </Button>
+                                </>
                               )}
                               {!advApproved &&
                                 o.advance_requested &&

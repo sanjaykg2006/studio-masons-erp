@@ -38,7 +38,7 @@ declare
     'procurement_orders', 'procurement_order_lines',
     'procurement_order_amendments',
     'procurement_receipts', 'procurement_receipt_lines', 'procurement_receipt_files',
-    'procurement_vendors',
+    'procurement_vendors', 'procurement_vendor_private', 'procurement_vendor_files',
     -- inventory
     'inventory_assets', 'inventory_asset_transfers', 'inventory_consumption',
     -- finance

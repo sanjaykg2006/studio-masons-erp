@@ -1,5 +1,7 @@
 // Pure Procurement types — safe to import from client components.
 
+import type { PaperKind, VendorOwnership } from "@/modules/procurement/vendor-papers";
+
 export type VendorType = "supplier" | "subcontractor" | "service";
 export type VendorStatus = "draft" | "approved" | "rejected";
 
@@ -41,6 +43,12 @@ export type Vendor = {
   active: boolean;
   /** Projects where this vendor has a PO still open (that the viewer can see). */
   projects: string[];
+  ownership: VendorOwnership | null;
+  /** Which documents are on file. Opening them needs can_see_papers. */
+  papers: PaperKind[];
+  no_msme: boolean;
+  /** Approves vendors, or makes payments. */
+  can_see_papers: boolean;
 };
 
 /** The editable fields on a vendor (create + update share this shape). */
@@ -54,6 +62,15 @@ export type VendorInput = {
   address: string;
   gst: string;
   pan: string;
+  ownership: VendorOwnership | "";
+  /** On an edit, a blank Aadhaar, MSME or bank field keeps what is saved. */
+  aadhaar_last4: string;
+  no_msme: boolean;
+  msme_number: string;
+  bank_holder: string;
+  bank_name: string;
+  bank_account_no: string;
+  bank_ifsc: string;
 };
 
 // ── Budget BOQ ───────────────────────────────────────────────────────────────

@@ -25,6 +25,7 @@ import {
 import { inr } from "@/modules/finance/types";
 import { decidePettyCash } from "@/modules/pettycash/actions";
 import { decideVendor } from "@/modules/procurement/actions";
+import { VendorPapersButton } from "@/modules/procurement/components/vendor-papers";
 import { decideBudget } from "@/modules/procurement/budget-actions";
 import { decideIntent } from "@/modules/procurement/intent-actions";
 import { decideOrder } from "@/modules/procurement/order-actions";
@@ -154,6 +155,10 @@ export function MyApprovalsView({ items }: { items: MyApprovalRow[] }) {
               </dl>
 
               {a.details.lines.length > 0 && <Lines lines={a.details.lines} />}
+
+              {a.flow_id === "vendor" && (
+                <VendorPapersButton of="vendor" id={a.item_id} label="Check bank & documents" />
+              )}
 
               {decidedOnOwnPage(a.flow_id) ? (
                 <p className="text-muted-foreground text-xs">

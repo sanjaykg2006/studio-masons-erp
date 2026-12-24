@@ -1,9 +1,10 @@
-// The "released POs" workbook: one row per PO, and every line behind them. Pure
-// (rows in, file out), so it can be tested by reading the file back.
+// The PO workbooks: a project's released POs with every line behind them, and the
+// company-wide tracker. Pure (rows in, file out), so they can be tested by reading
+// the file back.
 import ExcelJS from "exceljs";
 
 import { indiaDate, indiaDateTime } from "@/lib/india-time";
-import { ORDER_STATUS_LABEL, type OrderStatus } from "@/modules/procurement/types";
+import { ORDER_STATUS_LABEL, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
 
 /** A row from project_released_orders. */
 export type ReleasedOrder = {
@@ -34,13 +35,14 @@ const HEADER_ROW = 5;
 
 type Column = { header: string; width: number; money?: boolean; total?: boolean };
 
-/** A titled sheet with a table under it and a total under the table. */
+/** A titled sheet with a table under it, and a total under any column that asks for one. */
 function addTable(
   wb: ExcelJS.Workbook,
   name: string,
   title: string[],
   columns: Column[],
-  rows: (string | number | null)[][]
+  rows: (string | number | null)[][],
+  empty = "No purchase orders have been released on this project yet."
 ) {
   const ws = wb.addWorksheet(name, {
     views: [{ state: "frozen", ySplit: HEADER_ROW }],
@@ -72,10 +74,12 @@ function addTable(
   rows.forEach((r) => ws.addRow(r));
 
   if (!rows.length) {
-    ws.getCell(HEADER_ROW + 1, 1).value = "No purchase orders have been released on this project yet.";
+    ws.getCell(HEADER_ROW + 1, 1).value = empty;
     return;
   }
   const last = HEADER_ROW + rows.length;
+  ws.autoFilter = { from: { row: HEADER_ROW, column: 1 }, to: { row: last, column: columns.length } };
+  if (!columns.some((c) => c.total)) return;
   const total = ws.getRow(last + 1);
   total.getCell(1).value = "Total";
   columns.forEach((c, i) => {
@@ -90,7 +94,6 @@ function addTable(
   total.eachCell({ includeEmpty: true }, (cell) => {
     cell.border = { top: { style: "thin" } };
   });
-  ws.autoFilter = { from: { row: HEADER_ROW, column: 1 }, to: { row: last, column: columns.length } };
 }
 
 export async function buildReleasedOrdersWorkbook(
@@ -179,5 +182,48 @@ export async function buildReleasedOrdersWorkbook(
     )
   );
 
+  return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
+}
+
+/** Every PO the viewer can see, in number order. Cancelled ones stay, as the record of their number. */
+export async function buildTrackerWorkbook(
+  orders: TrackedOrder[],
+  exportedAt: Date = new Date()
+): Promise<ArrayBuffer> {
+  const wb = new ExcelJS.Workbook();
+  addTable(
+    wb,
+    "PO tracker",
+    ["PO tracker: all projects", "", `Exported ${indiaDateTime(exportedAt.toISOString())}. Amounts are in rupees, before GST.`],
+    [
+      { header: "PO number", width: 14 },
+      { header: "Version", width: 9 },
+      { header: "Raised on", width: 13 },
+      { header: "Raised by", width: 22 },
+      { header: "Project code", width: 14 },
+      { header: "Project", width: 32 },
+      { header: "Vendor", width: 32 },
+      { header: "PO value", width: 17, money: true },
+      { header: "Goods received", width: 17, money: true },
+      { header: "Status", width: 12 },
+      { header: "Waiting for", width: 20 },
+      { header: "Released on", width: 13 },
+    ],
+    [...orders].reverse().map((o) => [
+      o.po_number,
+      o.version_no,
+      indiaDate(o.raised_at),
+      o.raised_by ?? "",
+      o.project_code ?? "",
+      o.project_name,
+      o.vendor_name,
+      o.total,
+      o.received,
+      ORDER_STATUS_LABEL[o.status],
+      o.stage_label ?? "",
+      o.issued_at ? indiaDate(o.issued_at) : "",
+    ]),
+    "No purchase orders yet."
+  );
   return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
 }

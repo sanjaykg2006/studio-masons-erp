@@ -1,24 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, ListOrdered } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  ORDER_STATUS_LABEL,
-  type OrderStatus,
-  type OrderSummary,
-} from "@/modules/procurement/types";
-
-const STATUS_TONE: Record<OrderStatus, string> = {
-  draft: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  issued: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
-  closed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  amending: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
-  cancelled: "bg-muted text-muted-foreground",
-};
+import { OrderStatusBadge } from "@/modules/procurement/components/order-status-badge";
+import type { OrderSummary } from "@/modules/procurement/types";
 
 const fmt = (n: number) =>
   n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -47,16 +36,23 @@ export function OrdersList({
           <p className="text-muted-foreground">
             One PO per vendor, created from an approved intent. Finance and the Director
             sign off, then the Procurement Manager releases it; goods are received
-            against it.
+            against it. Numbers run in one series across every project.
           </p>
         </div>
-        {orders.some((o) => o.status !== "draft" && o.status !== "cancelled") && (
+        <div className="flex flex-wrap gap-2">
           <Button asChild size="sm" variant="outline">
-            <a href={`/projects/${projectId}/orders/export`} download>
-              <Download className="size-4" /> Export released POs
-            </a>
+            <Link href="/procurement/tracker">
+              <ListOrdered className="size-4" /> PO tracker
+            </Link>
           </Button>
-        )}
+          {orders.some((o) => o.status !== "draft" && o.status !== "cancelled") && (
+            <Button asChild size="sm" variant="outline">
+              <a href={`/projects/${projectId}/orders/export`} download>
+                <Download className="size-4" /> Export released POs
+              </a>
+            </Button>
+          )}
+        </div>
       </div>
 
       <Card>
@@ -106,9 +102,7 @@ export function OrdersList({
                           {fmt(o.total)}
                         </td>
                         <td className="py-2">
-                          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", STATUS_TONE[o.status])}>
-                            {ORDER_STATUS_LABEL[o.status]}
-                          </span>
+                          <OrderStatusBadge status={o.status} />
                           {o.cancel_requested && (
                             <span className="ml-1 rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-400">
                               Cancel requested

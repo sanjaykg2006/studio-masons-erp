@@ -418,25 +418,28 @@ async function order(key, { po, project_id, intent: i, vendor: v, status, raised
   await upsert("procurement_order_lines", lines.map(([lineKey, budgetLine, description, unit, qty_ordered, rate, budget_rate, location], sort) => ({
     id: id(`ol-${lineKey}`), order_id: oid, budget_line_id: budgetLine, intent_line_id: id(`il-${lineKey}`), description, unit, qty_ordered, rate, budget_rate, location, sort })));
 }
-await order("a1", { po: "PO-001", project_id: A, intent: "a1", vendor: "balaji", status: "issued", raised: -47, reviewed: -46, approved: -45, issued: -44,
+await order("a1", { po: "PO-002", project_id: A, intent: "a1", vendor: "balaji", status: "issued", raised: -47, reviewed: -46, approved: -45, issued: -44,
   lines: [["a1-cement", line("A", "cement"), "OPC 53 grade cement", "bag", 200, 370, 380, "Block A"]],
   advance_requested: 20000, advance_tds_pct: 0, advance_payable: 20000, advance_approved_by: uid.director, advance_approved_at: at(-42),
   advance_paid_by: uid.accounts, advance_paid_at: at(-41), advance_consumed: 14000 });
-await order("a2", { po: "PO-002", project_id: A, intent: "a1", vendor: "kaveri", status: "draft", raised: -2,
+await order("a2", { po: "PO-007", project_id: A, intent: "a1", vendor: "kaveri", status: "draft", raised: -2,
   lines: [["a1-steel", line("A", "steel"), "TMT steel 12 mm", "MT", 3, 62500, 64000, "Block A"]] });
-await order("a3", { po: "PO-003", project_id: A, intent: "a2", vendor: "nirmal", status: "issued", raised: -29, reviewed: -28, approved: -28, issued: -27,
+await order("a3", { po: "PO-004", project_id: A, intent: "a2", vendor: "nirmal", status: "issued", raised: -29, reviewed: -28, approved: -28, issued: -27,
   lines: [["a2-wire", line("A", "wire"), "Copper wire 2.5 sq mm", "coil", 40, 1800, 1850, "Ground floor"],
           ["a2-mcb", line("A", "mcb"), "MCB 32A double pole", "nos", 24, 410, 420, "Ground floor"]] });
-await order("a4", { po: "PO-004", project_id: A, intent: "a3", vendor: "tiles", status: "draft", raised: -5, reviewed: -3,
+await order("a4", { po: "PO-006", project_id: A, intent: "a3", vendor: "tiles", status: "draft", raised: -5, reviewed: -3,
   lines: [["a3-tile", line("A", "tile"), "Vitrified floor tile 800 x 800", "sqm", 140, 1120, 1150, "Ground floor"]] });
-await order("b1", { po: "PO-001", project_id: B, intent: "b1", vendor: "gypsum", status: "issued", raised: -35, reviewed: -34, approved: -33, issued: -32,
+await order("b1", { po: "PO-003", project_id: B, intent: "b1", vendor: "gypsum", status: "issued", raised: -35, reviewed: -34, approved: -33, issued: -32,
   lines: [["b1-gypsum", line("B", "gypsum"), "Gypsum board partition 100 mm", "sqm", 180, 960, 980, "Level 2"]],
   advance_requested: 30000, advance_tds_pct: 2, advance_payable: 29400 });
-await order("b2", { po: "PO-002", project_id: B, intent: "b2", vendor: "ply", status: "draft", raised: -6, reviewed: -5, approved: -4,
+await order("b2", { po: "PO-005", project_id: B, intent: "b2", vendor: "ply", status: "draft", raised: -6, reviewed: -5, approved: -4,
   lines: [["b2-ply", line("B", "ply"), "Laminated workstation 1500 mm", "nos", 24, 14200, 14500, "Level 2"]] });
 await order("e1", { po: "PO-001", project_id: E, intent: "e1", vendor: "ply", status: "closed", raised: -215, reviewed: -214, approved: -213, issued: -212,
   lines: [["e1-rack", line("E", "rack"), "Display racks, powder coated", "nos", 24, 9200, 9500, "Showroom"],
           ["e1-counter", line("E", "counter"), "Billing counter with storage", "nos", 2, 46000, 48000, "Showroom"]] });
+
+// The next PO raised carries on from here.
+await upsert("procurement_po_counter", [{ only_row: true, last_number: 7 }], "only_row");
 
 // ── Goods received ──────────────────────────────────────────────────────────
 async function receipt(key, orderKey, when, notes, lines) {
@@ -506,7 +509,7 @@ async function invoice(key, { project_id, order: o, vendor: v, no, theirs, bille
 }
 await invoice("a1", { project_id: A, order: "a1", vendor: "balaji", no: "SM-INV-0001", theirs: "SBC/2214", billed: -25, status: "approved", base: 51800, tds: 0.1, advance: 14000, retention: true, booked: -21 });
 await invoice("a2", { project_id: A, order: "a3", vendor: "nirmal", no: "SM-INV-0002", theirs: "NE-0871", billed: -12, status: "approved", base: 48000, tds: 2, retention: true, booked: -8 });
-await invoice("a3", { project_id: A, order: "a3", vendor: "nirmal", no: "SM-INV-0003", theirs: "NE-0902", billed: -3, status: "pending_director", base: 33840, remarks: "Balance against PO-003" });
+await invoice("a3", { project_id: A, order: "a3", vendor: "nirmal", no: "SM-INV-0003", theirs: "NE-0902", billed: -3, status: "pending_director", base: 33840, remarks: "Balance against PO-004" });
 await invoice("b1", { project_id: B, order: "b1", vendor: "gypsum", no: "SM-INV-0001", theirs: "DCP-118", billed: -16, status: "approved", base: 115200, tds: 2, retention: true, booked: -11 });
 await invoice("b2", { project_id: B, order: "b1", vendor: "gypsum", no: "SM-INV-0002", theirs: "DCP-131", billed: -4, status: "pending_accounts", base: 28800 });
 await invoice("b3", { project_id: B, order: "b1", vendor: "gypsum", no: "SM-INV-0003", theirs: "DCP-127", billed: -9, status: "rejected", base: 57600 });

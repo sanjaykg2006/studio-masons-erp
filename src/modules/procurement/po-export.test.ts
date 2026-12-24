@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 
-import { buildReleasedOrdersWorkbook, type ReleasedOrder } from "@/modules/procurement/po-export";
+import { buildReleasedOrdersWorkbook, buildTrackerWorkbook, type ReleasedOrder } from "@/modules/procurement/po-export";
 
 const project = { name: "Villa", code: "SM-1", client: "Mr. K", location: null };
 const order = (over: Partial<ReleasedOrder>): ReleasedOrder => ({
@@ -38,5 +38,28 @@ describe("buildReleasedOrdersWorkbook", () => {
   it("says so when nothing has been released", async () => {
     const ws = (await read([])).getWorksheet("Released POs")!;
     expect(ws.getCell("A6").value).toMatch(/No purchase orders have been released/);
+  });
+});
+
+describe("buildTrackerWorkbook", () => {
+  it("lists every PO in number order, without a total", async () => {
+    const row = {
+      id: "1", version_no: 1, status: "issued" as const, project_id: "p", project_code: "SM-1", project_name: "Villa",
+      vendor_name: "Balaji", raised_at: "2026-12-01T05:00:00Z", raised_by: "Karthik", issued_at: null,
+      total: 74000, received: 51800, approval_status: "approved" as const, stage_label: null,
+    };
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(
+      await buildTrackerWorkbook([
+        { ...row, po_number: "PO-002", status: "cancelled" },
+        { ...row, po_number: "PO-001" },
+      ])
+    );
+    const ws = wb.getWorksheet("PO tracker")!;
+    expect((ws.getRow(6).values as unknown[]).slice(1)).toEqual([
+      "PO-001", 1, "01/12/2026", "Karthik", "SM-1", "Villa", "Balaji", 74000, 51800, "Issued", "", "",
+    ]);
+    expect(ws.getCell("A7").value).toBe("PO-002");
+    expect(ws.rowCount).toBe(7);
   });
 });

@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/core/supabase/server";
 import type { ReleasedOrder } from "@/modules/procurement/po-export";
-import type { OrderDetail, OrderLine, OrderSummary } from "@/modules/procurement/types";
+import type { OrderDetail, OrderLine, OrderSummary, TrackedOrder } from "@/modules/procurement/types";
 
 /** The purchase orders on a project (RLS-gated by procurement.order:read). */
 export async function listProjectOrders(projectId: string): Promise<OrderSummary[]> {
@@ -54,6 +54,14 @@ export async function getOrder(
     order.wait_reason = (reason as string | null) ?? null;
   }
   return { order, lines: (lines ?? []) as OrderLine[] };
+}
+
+/** Every PO on the projects the caller may see POs of, highest number first. */
+export async function listPoTracker(): Promise<TrackedOrder[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_po_tracker");
+  if (error) throw new Error(`Could not load the PO tracker: ${error.message}`);
+  return (data ?? []) as TrackedOrder[];
 }
 
 /** The project's released POs with their lines, for the Excel export. */

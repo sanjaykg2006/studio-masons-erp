@@ -36,7 +36,7 @@ declare
     'procurement_budget_lines',
     'procurement_intents', 'procurement_intent_lines',
     'procurement_orders', 'procurement_order_lines',
-    'procurement_order_amendments',
+    'procurement_order_amendments', 'procurement_po_counter',
     'procurement_receipts', 'procurement_receipt_lines', 'procurement_receipt_files',
     'procurement_vendors', 'procurement_vendor_private', 'procurement_vendor_files',
     -- inventory

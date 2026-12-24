@@ -268,6 +268,25 @@ export type OrderSummary = {
   can_decide: boolean;
 };
 
+/** A row from list_po_tracker: one PO in the company-wide number series. */
+export type TrackedOrder = {
+  id: string;
+  po_number: string;
+  version_no: number;
+  status: OrderStatus;
+  project_id: string;
+  project_code: string | null;
+  project_name: string;
+  vendor_name: string;
+  raised_at: string;
+  raised_by: string | null;
+  issued_at: string | null;
+  total: number;
+  received: number;
+  approval_status: "pending" | "approved" | "rejected" | null;
+  stage_label: string | null;
+};
+
 /** A PO header from get_order. */
 export type OrderDetail = {
   id: string;

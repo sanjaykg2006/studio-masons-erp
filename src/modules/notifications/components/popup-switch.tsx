@@ -42,7 +42,7 @@ async function currentState(userId: string): Promise<State> {
   const sub = await (await navigator.serviceWorker.getRegistration("/"))?.pushManager.getSubscription();
   if (!sub || Notification.permission !== "granted" || owner() !== userId) return "off";
   // Signing out forgets this browser on the server; tell it we're back.
-  return (await savePushDevice(device(sub), false)).ok ? "on" : "off";
+  return (await savePushDevice(device(sub))).ok ? "on" : "off";
 }
 
 /** Turns pop-ups on or off for this device. */
@@ -80,10 +80,17 @@ export function PopupSwitch({ userId }: { userId: string }) {
           userVisibleOnly: true,
           applicationServerKey: keyBytes(key.key),
         });
-        const saved = await savePushDevice(device(sub), true);
+        const saved = await savePushDevice(device(sub));
         if (!saved.ok) return setError(saved.error);
         setOwner(userId);
         setState("on");
+        // Shows them what a pop-up looks like here, or that the computer itself hides them.
+        await reg.showNotification("Pop-ups are on", {
+          body: "Studio-Masons ERP will notify you on this device.",
+          icon: "/icon-192.png",
+          tag: "hello",
+          data: { url: "/dashboard" },
+        });
       } catch {
         setError("Pop-ups could not be turned on. Check that this browser allows notifications, then try again.");
       }

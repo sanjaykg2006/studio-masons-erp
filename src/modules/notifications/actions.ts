@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { requireUser } from "@/core/auth/get-user";
 import { DEVICE_COOKIE } from "@/modules/notifications/device-cookie";
 import { createClient } from "@/core/supabase/server";
-import { ensurePushSettings, sendPush } from "@/modules/notifications/push";
+import { ensurePushSettings } from "@/modules/notifications/push";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -33,11 +33,12 @@ export async function getPushKey(): Promise<{ ok: true; key: string } | { ok: fa
   }
 }
 
-/** Remember this browser for the signed-in person. `hello` sends a first pop-up to prove it works. */
-export async function savePushDevice(
-  device: { endpoint: string; p256dh: string; auth: string },
-  hello: boolean
-): Promise<Result> {
+/** Remember this browser for the signed-in person. */
+export async function savePushDevice(device: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): Promise<Result> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("save_push_subscription", {
     p_endpoint: device.endpoint,
@@ -58,15 +59,6 @@ export async function savePushDevice(
     path: "/",
     maxAge: 400 * 24 * 60 * 60,
   });
-  if (hello) {
-    const sent = await sendPush(await ensurePushSettings(), device, {
-      title: "Pop-ups are on",
-      body: "Studio-Masons ERP will notify you on this device.",
-      url: "/dashboard",
-      tag: "hello",
-    });
-    if (sent !== "sent") return { ok: false, error: "Pop-ups are on, but the first one could not be sent. Turn them off and on again." };
-  }
   return { ok: true };
 }
 

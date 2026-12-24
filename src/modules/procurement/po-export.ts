@@ -56,11 +56,18 @@ function addTable(
     const col = ws.getColumn(i + 1);
     col.width = c.width;
     if (c.money) col.numFmt = MONEY;
+    // Indented, so text never runs into the number beside it.
+    else col.alignment = { horizontal: "left", indent: i === 0 ? 0 : 1 };
     const cell = header.getCell(i + 1);
     cell.value = c.header;
     cell.font = { bold: true };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDEDED" } };
-    cell.alignment = { wrapText: true, vertical: "middle", horizontal: c.money ? "right" : "left" };
+    cell.alignment = {
+      wrapText: true,
+      vertical: "middle",
+      horizontal: c.money ? "right" : "left",
+      indent: c.money || i === 0 ? 0 : 1,
+    };
   });
   rows.forEach((r) => ws.addRow(r));
 

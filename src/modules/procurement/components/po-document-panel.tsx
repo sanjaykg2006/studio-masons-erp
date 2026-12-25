@@ -1,13 +1,13 @@
 "use client";
 
 import { type ChangeEvent, type ReactNode, useRef, useState } from "react";
-import { CheckCircle2, ChevronRight, FileDown, Paperclip, Stamp } from "lucide-react";
+import { CheckCircle2, ChevronRight, Eye, FileCheck2, Paperclip, Stamp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNotice } from "@/components/ui/error-notice";
-import type { OrderDetail, OrderLine } from "@/modules/procurement/types";
+import { poLabel, type OrderDetail, type OrderLine } from "@/modules/procurement/types";
 import {
   DEFAULT_NOTES,
   DEFAULT_PAYMENT_TERMS,
@@ -35,27 +35,30 @@ const labelCls = "text-muted-foreground mb-1 block text-xs font-medium";
 /**
  * The "Generate PO document" panel. Reproduces the old project's generator form:
  * the standard Studio Masons details, notes, payment terms and annexure remarks are
- * pre-filled with the template defaults and fully editable per PO. Nothing here is
- * saved — these inputs only shape the downloaded PDF (matching the old behaviour).
+ * pre-filled with the template defaults and fully editable per PO. Generating hands
+ * the PDF to `onGenerated`, which stores it as this version's document for good: the
+ * database takes one per version (0126). Preview opens a stamped copy, saving nothing.
  */
 export function PoDocumentPanel({
   order,
   lines,
   project,
   branches,
+  onGenerated,
 }: {
   order: OrderDetail;
   lines: OrderLine[];
   project: ProjectHeader;
   /** Active billing branches, as maintained by Finance. */
   branches: FinanceBranch[];
+  /** Store the finished document; resolves with an error to show, or null. */
+  onGenerated: (file: File) => Promise<string | null>;
 }) {
   const [open, setOpen] = useState(false);
-  // The branch Finance recorded on the PO (Finance → POs & advances). Without one
-  // it must be picked: this sets the GSTIN the vendor bills to, so never guess.
-  const [branchId, setBranchId] = useState(
-    branches.some((b) => b.id === order.billing_branch_id) ? order.billing_branch_id! : ""
-  );
+  // The branch recorded on the PO, which its GST is split by, so the document can't
+  // name another. Only an old PO without one has it picked here; never guess it.
+  const recorded = branches.some((b) => b.id === order.billing_branch_id);
+  const [branchId, setBranchId] = useState(recorded ? order.billing_branch_id! : "");
   const [subject, setSubject] = useState("");
   const [quotationRef, setQuotationRef] = useState("");
   const [quotationDate, setQuotationDate] = useState("");
@@ -96,9 +99,14 @@ export function PoDocumentPanel({
   };
 
   // Builds the Studio Masons PO document from the order lines plus the details filled
-  // in here, then downloads it. The heavy PDF libraries load on demand.
-  const generate = async () => {
+  // in here. The heavy PDF libraries load on demand.
+  const generate = async (preview: boolean) => {
     if (!order.po_number) return;
+    if (
+      !preview &&
+      !confirm(`Generate and save the document for ${poLabel(order)}? It can't be generated again unless the PO is amended.`)
+    )
+      return;
     setError(null);
     setGenerating(true);
     try {
@@ -122,8 +130,9 @@ export function PoDocumentPanel({
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter(Boolean);
-      await generatePoPdf({
-        poNumber: order.po_number,
+      const file = await generatePoPdf({
+        preview,
+        poNumber: poLabel(order),
         date: order.issued_at ?? new Date().toISOString(),
         projectName: project?.name ?? "",
         projectCode: project?.code ?? undefined,
@@ -153,6 +162,13 @@ export function PoDocumentPanel({
         sealDataUrl: sealDataUrl ?? undefined,
         annexureFile: annexureFile ?? undefined,
       });
+      if (preview) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(file);
+        a.download = `PREVIEW_${file.name}`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      } else setError(await onGenerated(file));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not generate the PO document.");
     } finally {
@@ -166,16 +182,19 @@ export function PoDocumentPanel({
         <div className="text-sm">
           <p className="font-medium">Generate PO document</p>
           <p className="text-muted-foreground text-xs">
-            Builds the Studio Masons purchase order — with terms &amp; annexure — from these order
-            lines. The details below are optional and pre-filled with the standard template.
+            Builds the purchase order for {poLabel(order)} from these order lines and saves it here. It is
+            generated once per version, so check the details and the preview first.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => setOpen((v) => !v)}>
             {open ? "Hide details" : "Edit details"}
           </Button>
-          <Button size="sm" disabled={generating} onClick={generate}>
-            <FileDown className="size-4" /> {generating ? "Generating…" : "Generate"}
+          <Button size="sm" variant="outline" disabled={generating} onClick={() => generate(true)}>
+            <Eye className="size-4" /> Preview
+          </Button>
+          <Button size="sm" disabled={generating} onClick={() => generate(false)}>
+            <FileCheck2 className="size-4" /> {generating ? "Working…" : "Generate and save"}
           </Button>
         </div>
       </div>
@@ -197,6 +216,7 @@ export function PoDocumentPanel({
               <select
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
+                disabled={recorded}
                 className={fieldCls}
                 aria-label="Billing branch"
               >

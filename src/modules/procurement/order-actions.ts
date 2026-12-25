@@ -176,7 +176,7 @@ export async function seniorBypassOrder(projectId: string, orderId: string): Pro
   return ok;
 }
 
-/** Upload the PO document or the vendor's acceptance letter. */
+/** Store the PO document the ERP just generated (once per version), or the vendor's acceptance letter. */
 export async function uploadOrderDocument(
   projectId: string,
   orderId: string,
@@ -229,6 +229,25 @@ export async function getOrderDocumentUrl(
 
   const admin = createAdminClient();
   const { data, error } = await admin.storage.from(DOCS_BUCKET).createSignedUrl(path, 60);
+  if (error || !data) return { ok: false, error: error?.message ?? "Could not create a link." };
+  return { ok: true, url: data.signedUrl };
+}
+
+/** A short-lived signed link to an earlier version's PO document or acceptance letter. */
+export async function getVersionDocumentUrl(
+  versionId: string,
+  kind: "po" | "acceptance"
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  // RLS ensures the caller can only read versions of orders they can see.
+  const { data: v } = await supabase
+    .from("procurement_order_amendments")
+    .select("prev_po_file, prev_acceptance_file")
+    .eq("id", versionId)
+    .maybeSingle();
+  const path = kind === "po" ? v?.prev_po_file : v?.prev_acceptance_file;
+  if (!path) return { ok: false, error: "No file was saved for that version." };
+  const { data, error } = await createAdminClient().storage.from(DOCS_BUCKET).createSignedUrl(path, 60);
   if (error || !data) return { ok: false, error: error?.message ?? "Could not create a link." };
   return { ok: true, url: data.signedUrl };
 }

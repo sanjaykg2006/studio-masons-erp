@@ -90,8 +90,8 @@ export function InvoiceTab({
       }
     });
 
-  // Only POs whose acceptance letter is on file can be invoiced.
-  const invoiceableOrders = orders.filter((o) => o.acceptance_on_file);
+  // Only POs whose acceptance letter is on file, and that aren't on hold, can be invoiced.
+  const invoiceableOrders = orders.filter((o) => o.acceptance_on_file && !o.on_hold);
 
   const openDoc = (invoiceId: string) =>
     startTransition(async () => {
@@ -203,6 +203,9 @@ export function InvoiceTab({
                               waiting for {inv.stage_label}
                             </span>
                           )}
+                          {inv.on_hold && (
+                            <span className="block max-w-56 text-[10px] text-orange-700 dark:text-orange-400">{inv.on_hold}</span>
+                          )}
                           <RejectionLine note={rejections[inv.id]} />
                         </td>
                         <td className="text-muted-foreground py-2">
@@ -238,7 +241,7 @@ export function InvoiceTab({
                               <>
                                 <Button
                                   size="sm"
-                                  disabled={pending}
+                                  disabled={pending || !!inv.on_hold}
                                   title={inv.stage_label ?? undefined}
                                   onClick={() => run(() => decideInvoice(projectId, inv.approval_id!, true, ""))}
                                 >
@@ -264,7 +267,7 @@ export function InvoiceTab({
                               <>
                                 <Button
                                   size="sm"
-                                  disabled={pending}
+                                  disabled={pending || !!inv.on_hold}
                                   onClick={() => setBooking((id) => (id === inv.id ? null : inv.id))}
                                 >
                                   Book
@@ -449,7 +452,7 @@ function CreateInvoiceForm({
         {orders.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             No purchase orders are ready to invoice.
-            {hasBlockedOrders && " Upload the vendor's acceptance letter on the PO first."}
+            {hasBlockedOrders && " A PO needs the vendor's acceptance letter, and must not be on hold for an amendment."}
           </p>
         ) : (
           <form onSubmit={submit} className="space-y-3">

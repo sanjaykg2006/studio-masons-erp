@@ -49,6 +49,8 @@ export type InvoiceSummary = {
   requested_amount: number;
   remaining: number;
   days_due: number | null;
+  /** Why its PO is on hold, while it still needs approving or booking. */
+  on_hold: string | null;
   cap_bypassed: boolean;
   over_cap: boolean;
   /** May decide the approval stage it is waiting on. */
@@ -148,6 +150,8 @@ export type FinanceOrder = {
   vendor_gstin: string | null;
   status: string;
   po_total: number;
+  /** Why nothing may be done on the PO just now; null when it can be used. */
+  on_hold: string | null;
   acceptance_on_file: boolean;
   fixed_contract: boolean;
   contract_start: string | null;

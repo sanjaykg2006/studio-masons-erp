@@ -10,7 +10,7 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import { OrderStatusBadge } from "@/modules/procurement/components/order-status-badge";
 import { addOrderRemark, loadTrackedOrder, type TrackedOrderDetails } from "@/modules/procurement/order-actions";
 import { INVOICE_STATUS_LABEL } from "@/modules/finance/types";
-import { orderProgress, type TrackedOrder } from "@/modules/procurement/types";
+import { orderProgress, poLabel, type TrackedOrder } from "@/modules/procurement/types";
 
 const fmt = (n: number) =>
   n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -90,18 +90,17 @@ export function PoTrackerDetails({
       onClose={onClose}
       // A click on the dimmed page around it closes the window.
       onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      aria-label={`${po.po_number} details`}
+      aria-label={`${poLabel(po)} details`}
       className="bg-background text-foreground m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-lg border p-0 text-sm shadow-lg backdrop:bg-black/50"
     >
       <div className="space-y-5 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">
-              {po.po_number} · {po.vendor_name}
+              {poLabel(po)} · {po.vendor_name}
             </h2>
             <div className="text-muted-foreground mt-1 flex items-center gap-2 text-xs">
               <OrderStatusBadge status={po.status} />
-              {po.version_no > 1 && <span>v{po.version_no}</span>}
               {po.stage_label && <span>waiting for {po.stage_label}</span>}
               {po.approval_status === "rejected" && <span>refused</span>}
               {po.status === "issued" && (
@@ -120,6 +119,8 @@ export function PoTrackerDetails({
             </Button>
           </div>
         </div>
+
+        {po.on_hold && <p className="text-orange-700 dark:text-orange-400">{po.on_hold}</p>}
 
         <ErrorNotice error={error} onDismiss={() => setError(null)} />
 

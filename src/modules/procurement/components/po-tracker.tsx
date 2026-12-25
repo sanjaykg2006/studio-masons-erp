@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PoTrackerDetails } from "@/modules/procurement/components/po-tracker-details";
 import { OrderStatusBadge } from "@/modules/procurement/components/order-status-badge";
-import { ORDER_STATUS_LABEL, orderProgress, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
+import { ORDER_STATUS_LABEL, orderProgress, poLabel, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
 
 const field = "border-input bg-background h-9 rounded-md border px-2 text-sm";
 const fmt = (n: number) =>
@@ -32,7 +32,7 @@ export function PoTracker({ orders, canRemark }: { orders: TrackedOrder[]; canRe
     (o) =>
       (!projectId || o.project_id === projectId) &&
       (!status || o.status === status) &&
-      (!q || [o.po_number, o.vendor_name, o.project_name, o.project_code].some((t) => t?.toLowerCase().includes(q)))
+      (!q || [poLabel(o), o.vendor_name, o.project_name, o.project_code].some((t) => t?.toLowerCase().includes(q)))
   );
 
   return (
@@ -119,7 +119,7 @@ export function PoTracker({ orders, canRemark }: { orders: TrackedOrder[]; canRe
                       <td className="py-2 pr-3 font-medium whitespace-nowrap">
                         {/* The keyboard's way in; a click anywhere on the row does the same. */}
                         <button type="button" className="hover:underline" aria-haspopup="dialog">
-                          {o.po_number}
+                          {poLabel(o)}
                         </button>
                         <span className="text-muted-foreground block text-xs font-normal">
                           {indiaDate(o.raised_at)}
@@ -144,6 +144,11 @@ export function PoTracker({ orders, canRemark }: { orders: TrackedOrder[]; canRe
                         {(o.stage_label || o.approval_status === "rejected") && (
                           <span className="text-muted-foreground block text-[10px]">
                             {o.stage_label ? `waiting for ${o.stage_label}` : "refused"}
+                          </span>
+                        )}
+                        {o.on_hold && (
+                          <span className="block text-[10px] text-orange-700 dark:text-orange-400" title={o.on_hold}>
+                            on hold
                           </span>
                         )}
                         {o.status === "issued" && (

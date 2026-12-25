@@ -1,7 +1,7 @@
 "use client";
 import { jsPDF } from "jspdf";
 import { autoTable, type CellDef, type RowInput } from "jspdf-autotable";
-import { PDFDocument } from "pdf-lib";
+import { degrees, PDFDocument, rgb } from "pdf-lib";
 import { STUDIO_MASONS, page1Notes, annexure, DEFAULT_PAYMENT_TERMS, DEFAULT_NOTES } from "./po-terms";
 
 /** A priced PO line the document renders. The HSN/SAC code is optional (only shown
@@ -106,6 +106,7 @@ export interface PoDocData {
   annexRemarks?: Record<string, string>; // user-entered remarks for variable rows
   sealDataUrl?: string;                  // seal + signature image (data URL)
   annexureFile?: File;                   // extra annexure (PDF/image) to append
+  preview?: boolean;                     // stamp PREVIEW on every page: not the real document
 }
 
 const DARK: [number, number, number] = [40, 40, 40];
@@ -116,18 +117,6 @@ function slug(s: string): string {
   return s.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "PO";
 }
 
-// Triggers a browser download for raw PDF bytes.
-function downloadBytes(bytes: ArrayBuffer | Uint8Array, filename: string) {
-  const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
 
 // Builds the Studio Masons purchase-order PDF (page 1 + annexure), optionally appends
 // an uploaded annexure document, and downloads it. The file name carries the PO number
@@ -364,7 +353,8 @@ export async function generatePoPdf(d: PoDocData) {
   });
 
   const filename = `${slug(d.poNumber)}_${slug(d.vendorName)}.pdf`;
-  await finalize(doc, filename, seal, d.annexureFile);
+  const bytes = await finalize(doc, seal, d);
+  return new File([bytes as BlobPart], filename, { type: "application/pdf" });
 }
 
 // Decodes a data URL's base64 payload to raw bytes (for pdf-lib embedding).
@@ -379,7 +369,7 @@ function dataUrlToBytes(dataUrl: string): Uint8Array {
 // Assembles the final document: PO pages + the optional uploaded annexure, then
 // stamps the seal/signature at the bottom-right of every page after the first
 // (page 1 already carries it below "Authorized Signatory").
-async function finalize(doc: jsPDF, filename: string, seal: LoadedImage | null, annexureFile?: File) {
+async function finalize(doc: jsPDF, seal: LoadedImage | null, { annexureFile, preview }: PoDocData) {
   const poBytes = doc.output("arraybuffer");
   const out = await PDFDocument.create();
   const po = await PDFDocument.load(poBytes);
@@ -412,7 +402,16 @@ async function finalize(doc: jsPDF, filename: string, seal: LoadedImage | null, 
     }
   }
 
-  downloadBytes(await out.save(), filename);
+  if (preview) {
+    for (const page of out.getPages()) {
+      const { width, height } = page.getSize();
+      page.drawText("PREVIEW", {
+        x: width * 0.2, y: height * 0.3, size: width / 6, rotate: degrees(45), color: rgb(0.8, 0.1, 0.1), opacity: 0.25,
+      });
+    }
+  }
+
+  return out.save();
 }
 
 function drawFooter(doc: jsPDF, M: number, pageW: number, pageH: number) {

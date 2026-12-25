@@ -297,6 +297,8 @@ export type TrackedOrder = {
   stage_label: string | null;
   last_remark: string | null;
   remark_count: number;
+  /** Why nothing may be done on it just now (0126); null when it can be used. */
+  on_hold: string | null;
 };
 
 /** A bill against a PO, before GST. Only an approved one counts as booked. */
@@ -323,6 +325,21 @@ export function orderProgress(o: {
 
 /** A note Procurement left on a PO. */
 export type OrderRemark = { id: string; body: string; created_at: string; created_name: string | null };
+
+/** How a PO is named: "PO-006", and "PO-006 (v2)" once amended. Mirrors po_label() in the database. */
+export const poLabel = (o: { po_number: string | null; version_no: number }) =>
+  `${o.po_number ?? "PO"}${o.version_no > 1 ? ` (v${o.version_no})` : ""}`;
+
+/** An earlier version of a PO, from list_order_versions. `id` is the amendment that replaced it. */
+export type OrderVersion = {
+  id: string;
+  version_no: number;
+  note: string | null;
+  replaced_at: string;
+  replaced_by: string | null;
+  has_po: boolean;
+  has_acceptance: boolean;
+};
 
 /** A PO header from get_order. */
 export type OrderDetail = {

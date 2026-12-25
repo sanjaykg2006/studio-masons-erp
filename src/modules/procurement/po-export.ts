@@ -4,7 +4,7 @@
 import ExcelJS from "exceljs";
 
 import { indiaDate, indiaDateTime } from "@/lib/india-time";
-import { ORDER_STATUS_LABEL, orderProgress, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
+import { ORDER_STATUS_LABEL, orderProgress, poLabel, type OrderStatus, type TrackedOrder } from "@/modules/procurement/types";
 
 /** A row from project_released_orders. */
 export type ReleasedOrder = {
@@ -133,7 +133,7 @@ export async function buildReleasedOrdersWorkbook(
       const value = sum(o, (l) => l.qty_ordered * l.rate);
       const received = sum(o, (l) => l.qty_received * l.rate);
       return [
-        o.po_number ?? "PO",
+        poLabel(o),
         o.version_no,
         o.issued_at ? indiaDate(o.issued_at) : "",
         o.vendor_name,
@@ -168,7 +168,7 @@ export async function buildReleasedOrdersWorkbook(
     ],
     orders.flatMap((o) =>
       o.lines.map((l) => [
-        o.po_number ?? "PO",
+        poLabel(o),
         o.vendor_name,
         l.description,
         l.location ?? "",
@@ -218,7 +218,7 @@ export async function buildTrackerWorkbook(
       { header: "Latest remark", width: 50 },
     ],
     [...orders].reverse().map((o) => [
-      o.po_number,
+      poLabel(o),
       o.version_no,
       indiaDate(o.raised_at),
       o.raised_by ?? "",

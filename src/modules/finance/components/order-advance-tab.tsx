@@ -84,7 +84,9 @@ export function OrderAdvanceTab({
                           <td className="py-2">
                             <div className="font-medium">{o.po_number ?? "PO"}</div>
                             <div className="text-muted-foreground text-xs">{o.vendor_name}</div>
-                            {!o.acceptance_on_file && (
+                            {o.on_hold ? (
+                              <div className="max-w-56 text-[10px] text-orange-700 dark:text-orange-400">{o.on_hold}</div>
+                            ) : !o.acceptance_on_file && (
                               <div className="text-destructive text-[10px]">no acceptance letter</div>
                             )}
                           </td>
@@ -124,7 +126,7 @@ export function OrderAdvanceTab({
                               {advApproved && !advPaid && o.can_pay_advance && (
                                 <>
                                   <VendorPapersButton of="order" id={o.id} label="Bank details" />
-                                  <Button size="sm" disabled={pending} onClick={() => run(() => payPoAdvance(projectId, o.id))}>
+                                  <Button size="sm" disabled={pending || !!o.on_hold} onClick={() => run(() => payPoAdvance(projectId, o.id))}>
                                     Pay advance
                                   </Button>
                                 </>
@@ -136,7 +138,7 @@ export function OrderAdvanceTab({
                                   <>
                                     <Button
                                       size="sm"
-                                      disabled={pending}
+                                      disabled={pending || !!o.on_hold}
                                       title={o.advance_stage_label ?? undefined}
                                       onClick={() =>
                                         run(() => decideAdvance(projectId, o.advance_approval_id!, true, ""))
@@ -286,6 +288,8 @@ function TermsForm({
               Advance of {inr(order.advance_requested ?? 0)} is waiting for {order.advance_stage_label}. It can be
               changed only if it is turned down.
             </p>
+          ) : order.on_hold ? (
+            <p className="text-muted-foreground text-xs">{order.on_hold}</p>
           ) : (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <label className="text-muted-foreground flex items-center gap-1 text-sm">

@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/core/supabase/server";
 import type { ReleasedOrder } from "@/modules/procurement/po-export";
-import type { OrderDetail, OrderInvoice, OrderLine, OrderRemark, OrderSummary, TrackedOrder } from "@/modules/procurement/types";
+import type { OrderDetail, OrderInvoice, OrderLine, OrderRemark, OrderSummary, OrderVersion, TrackedOrder } from "@/modules/procurement/types";
 
 /** The purchase orders on a project (RLS-gated by procurement.order:read). */
 export async function listProjectOrders(projectId: string): Promise<OrderSummary[]> {
@@ -54,6 +54,13 @@ export async function getOrder(
     order.wait_reason = (reason as string | null) ?? null;
   }
   return { order, lines: (lines ?? []) as OrderLine[] };
+}
+
+/** The PO's earlier versions, newest first, with which papers each had. */
+export async function listOrderVersions(orderId: string): Promise<OrderVersion[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("list_order_versions", { p_order: orderId });
+  return (data ?? []) as OrderVersion[];
 }
 
 /** Every PO on the projects the caller may see POs of, highest number first. */

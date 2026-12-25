@@ -1,7 +1,7 @@
 -- A PO closes when its goods are in and it is fully invoiced (0125).
 begin;
 \ir _helpers.psql
-select plan(17);
+select plan(18);
 select tests.person('buyer', tests.role('T Buyer', array['project:read', 'procurement.order:read', 'procurement.order:issue', 'procurement.order:update', 'procurement.receipt:create']));
 select tests.person('director', tests.role('T Director', array['procurement.order:approve']));
 create temp table t (k text primary key, v uuid);
@@ -53,7 +53,9 @@ select tests.logout();
 select is(pg_temp.st('a'), 'amending', 'a received PO can still be corrected');
 update public.procurement_order_lines set rate = 90 where order_id = pg_temp.v('a');
 update public.procurement_orders set status = 'issued', issued_at = now() where id = pg_temp.v('a');
-select is(pg_temp.st('a'), 'closed', 'and closes on release when the value now matches the invoices');
+select is(pg_temp.st('a'), 'issued', 'released again, it waits for the new version''s papers (0126)');
+update public.procurement_orders set po_file = 'v2.pdf', acceptance_file = 'a2.pdf' where id = pg_temp.v('a');
+select is(pg_temp.st('a'), 'closed', 'and closes with them when the value now matches the invoices');
 select is((select count(*)::int from public.notifications where title like '%released' or title like '%changed and released'), 0, 'closing and opening tell nobody a PO was released');
 update public.procurement_orders set status = 'cancelled' where id = pg_temp.v('a');
 update public.finance_invoices set base_value = 1 where invoice_no = 'I-2';

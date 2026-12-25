@@ -6,6 +6,7 @@ import { type ChangeEvent, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Check, Download, Paperclip, Undo2, Upload } from "lucide-react";
 
 import { sendWithFiles } from "@/core/uploads/client";
+import { indiaDate } from "@/lib/india-time";
 import { cn } from "@/lib/utils";
 import { RejectionNote } from "@/modules/access/components/rejection-note";
 import type { RejectionNote as Rejection } from "@/modules/access/rejection-notes";
@@ -23,10 +24,12 @@ import {
   ORDER_STATUS_LABEL,
   VENDOR_TYPE_LABEL,
   orderProgress,
+  poLabel,
   type OrderDetail,
   type OrderInvoice,
   type OrderLine,
   type OrderStatus,
+  type OrderVersion,
 } from "@/modules/procurement/types";
 import {
   addReceiptFiles,
@@ -35,6 +38,7 @@ import {
   decideOrder,
   getOrderDocumentUrl,
   getReceiptFileUrl,
+  getVersionDocumentUrl,
   recordReceipt,
   rejectOrderCancel,
   releaseOrder,
@@ -74,6 +78,7 @@ export function OrderDetailView({
   branches,
   receipts,
   invoices,
+  versions,
   rejection,
 }: {
   projectId: string;
@@ -86,6 +91,8 @@ export function OrderDetailView({
   receipts: OrderReceipt[];
   /** Invoices entered against this PO: the receipt picker, and how much is booked. */
   invoices: OrderInvoice[];
+  /** Earlier versions, with the papers each one had. */
+  versions: OrderVersion[];
   /** Why sign-off was last refused, while it stands refused. */
   rejection?: Rejection;
 }) {
@@ -122,12 +129,23 @@ export function OrderDetailView({
   const signedOff = order.approval_status === "approved";
   // An over-budget PO also needs the senior sign-off before it can be released.
   const overBudgetBlocked = order.over_budget && !order.senior_bypass_by;
+  const released = order.status === "issued" || order.status === "closed";
+  // Mirrors order_on_hold() (0126), which is what actually refuses the work.
+  const onHold = isAmending
+    ? "It is being amended. Until the new version is released, nobody can receive goods, enter or approve invoices, or pay an advance on it."
+    : released && order.version_no > 1 && !order.po_file
+      ? "Generate the new PO document, then upload the vendor's acceptance letter for this version. Goods, invoices and advances wait until then."
+      : released && order.version_no > 1 && !order.acceptance_file
+        ? "Upload the vendor's acceptance letter for this version. Goods, invoices and advances wait until then."
+        : null;
   const cancelRequested = order.status === "issued" && !!order.cancel_requested_by;
 
   const amend = () => {
     // Cancelling the prompt returns null - that means "don't", not "no note".
     // It used to fall through to ?? "" and open the amendment anyway.
-    const note = window.prompt("What is changing in this amendment? (optional)");
+    const note = window.prompt(
+      "What is changing in this amendment? (optional)\n\nThe PO goes on hold until the new version is released, its document is generated again and a new acceptance letter is uploaded."
+    );
     if (note === null) return;
     // Start from the PO as saved, not from numbers typed in an earlier, undone amendment.
     run(() => startAmendment(projectId, order.id, note), () => {
@@ -139,7 +157,7 @@ export function OrderDetailView({
   const undoAmendment = () => {
     if (
       confirm(
-        "Cancel this amendment? The PO goes back to how it was, with its original sign-offs, and any line edits are undone."
+        "Cancel this amendment? The PO goes back to how it was, with its original sign-offs and documents, and any line edits are undone."
       )
     ) {
       run(() => cancelAmendment(projectId, order.id), () => {
@@ -161,10 +179,26 @@ export function OrderDetailView({
     else setError(res.error);
   };
 
-  const upload = (kind: "po" | "acceptance", file: File) => {
+  const downloadVersion = async (versionId: string, kind: "po" | "acceptance") => {
+    setError(null);
+    const res = await getVersionDocumentUrl(versionId, kind);
+    if (res.ok) window.open(res.url, "_blank", "noopener");
+    else setError(res.error);
+  };
+
+  const uploadAcceptance = (file: File) => {
     const fd = new FormData();
     fd.append("file", file);
-    run(() => sendWithFiles(fd, (f) => uploadOrderDocument(projectId, order.id, kind, f)));
+    run(() => sendWithFiles(fd, (f) => uploadOrderDocument(projectId, order.id, "acceptance", f)));
+  };
+
+  const savePoDocument = async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await sendWithFiles(fd, (f) => uploadOrderDocument(projectId, order.id, "po", f));
+    if (!res.ok) return res.error;
+    router.refresh();
+    return null;
   };
 
   const openReceiptFile = async (fileId: string) => {
@@ -269,13 +303,12 @@ export function OrderDetailView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            {order.po_number ?? "PO"} · {order.vendor_name}
+            {poLabel(order)} · {order.vendor_name}
           </h1>
           <p className="text-muted-foreground flex items-center gap-2 text-sm">
             <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", STATUS_TONE[order.status])}>
               {ORDER_STATUS_LABEL[order.status]}
             </span>
-            {order.version_no > 1 && <span>v{order.version_no}</span>}
             {order.status === "issued" && (
               <span>
                 {progress.goods} · {progress.invoice} ({fmt(invoiced)} of {fmt(poValue)} before GST)
@@ -300,6 +333,15 @@ export function OrderDetailView({
       <RejectionNote note={rejection} label="Sign-off refused" />
 
       <ErrorNotice error={error} onDismiss={() => setError(null)} />
+
+      {onHold && (
+        <Card className="border-orange-500/40">
+          <CardHeader>
+            <CardTitle className="text-base text-orange-700 dark:text-orange-400">{poLabel(order)} is on hold</CardTitle>
+            <CardDescription>{onHold}</CardDescription>
+          </CardHeader>
+        </Card>
+      )}
 
       {/* Cancellation ------------------------------------------------------- */}
       {cancelRequested && (
@@ -507,14 +549,21 @@ export function OrderDetailView({
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Documents</CardTitle>
-          <CardDescription>The supporting quote, the issued PO, and the vendor&apos;s acceptance letter.</CardDescription>
+          <CardDescription>The supporting quote, the issued PO, and the vendor&apos;s acceptance letter{order.version_no > 1 && ` for version ${order.version_no}`}.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
-          {order.po_number && (
-            <PoDocumentPanel order={order} lines={lines} project={project} branches={branches.filter((b) => b.active)} />
+          {order.po_number && released && order.can_issue && !order.po_file && (
+            <PoDocumentPanel
+              order={order}
+              lines={lines}
+              project={project}
+              branches={branches.filter((b) => b.active)}
+              onGenerated={savePoDocument}
+            />
           )}
           <DocSlot
             label="Supporting document"
+            empty="Not uploaded"
             hasFile={!!order.support_file}
             canUpload={false}
             onDownload={() => download("support")}
@@ -522,18 +571,48 @@ export function OrderDetailView({
           />
           <DocSlot
             label="Purchase order"
+            empty={released ? "Not generated yet" : "Generated after the PO is released"}
             hasFile={!!order.po_file}
-            canUpload={order.can_issue}
+            canUpload={false}
             onDownload={() => download("po")}
-            onPick={(f) => upload("po", f)}
+            onPick={() => {}}
           />
           <DocSlot
             label="Acceptance letter"
+            empty={order.po_file ? "Not uploaded" : "Uploaded after the PO is generated"}
             hasFile={!!order.acceptance_file}
-            canUpload={order.can_issue}
+            canUpload={order.can_issue && released && !!order.po_file}
             onDownload={() => download("acceptance")}
-            onPick={(f) => upload("acceptance", f)}
+            onPick={uploadAcceptance}
           />
+          {versions.length > 0 && (
+            <div className="space-y-2 border-t pt-3">
+              <p className="text-sm font-medium">Earlier versions</p>
+              {versions.map((v) => (
+                <div key={v.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-xs">
+                  <span className="text-muted-foreground">
+                    <span className="text-foreground font-medium">v{v.version_no}</span> · replaced {indiaDate(v.replaced_at)}
+                    {v.replaced_by && ` by ${v.replaced_by}`}
+                    {v.note && ` · ${v.note}`}
+                  </span>
+                  <span className="flex gap-3">
+                    {(["po", "acceptance"] as const).map((kind) =>
+                      (kind === "po" ? v.has_po : v.has_acceptance) ? (
+                        <button
+                          key={kind}
+                          type="button"
+                          onClick={() => downloadVersion(v.id, kind)}
+                          className="underline underline-offset-2"
+                        >
+                          {kind === "po" ? "PO document" : "Acceptance letter"}
+                        </button>
+                      ) : null
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -546,7 +625,7 @@ export function OrderDetailView({
               {branch ? `Billed to ${branch.name}.` : "No billing branch chosen yet, so GST can't be split."}
             </CardDescription>
           </div>
-          {order.status === "issued" && order.can_receive && !goodsDone && !receiving && (
+          {order.status === "issued" && !onHold && order.can_receive && !goodsDone && !receiving && (
             <Button size="sm" variant="outline" onClick={() => setReceiving(true)}>
               Record receipt
             </Button>
@@ -929,12 +1008,15 @@ function SignRow({
 
 function DocSlot({
   label,
+  empty,
   hasFile,
   canUpload,
   onDownload,
   onPick,
 }: {
   label: string;
+  /** What to say while there is no file. */
+  empty: string;
   hasFile: boolean;
   canUpload: boolean;
   onDownload: () => void;
@@ -966,7 +1048,7 @@ function DocSlot({
             Download <Download className="size-3.5" />
           </button>
         ) : (
-          <span className="text-muted-foreground text-xs">Not uploaded</span>
+          <span className="text-muted-foreground text-xs">{empty}</span>
         )}
         {canUpload && (
           <>

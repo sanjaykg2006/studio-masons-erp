@@ -47,18 +47,18 @@ describe("buildTrackerWorkbook", () => {
       id: "1", version_no: 1, status: "issued" as const, project_id: "p", project_code: "SM-1", project_name: "Villa",
       vendor_name: "Balaji", raised_at: "2026-12-01T05:00:00Z", raised_by: "Karthik", issued_at: "2026-12-03T05:00:00Z",
       base: 74000, cgst: 6660, sgst: 6660, igst: 0, tax: 13320, gst_kind: "intra" as const, last_remark: "Half by Friday", remark_count: 1,
-      received: 51800, invoiced: 0, goods_done: false, invoice_done: false, approval_status: "approved" as const, stage_label: null,
+      received: 51800, invoiced: 0, goods_done: false, invoice_done: false, approval_status: "approved" as const, stage_label: null, on_hold: null,
     };
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(
       await buildTrackerWorkbook([
         { ...row, po_number: "PO-002", status: "cancelled" },
-        { ...row, po_number: "PO-001" },
+        { ...row, po_number: "PO-001", version_no: 2 },
       ])
     );
     const ws = wb.getWorksheet("PO tracker")!;
     expect((ws.getRow(6).values as unknown[]).slice(1)).toEqual([
-      "PO-001", 1, "01/12/2026", "Karthik", "SM-1", "Villa", "Balaji", 74000, 6660, 6660, 0, 87320, 51800, 0, "Issued", "Part received", "Not invoiced", "", "03/12/2026", "Half by Friday",
+      "PO-001 (v2)", 2, "01/12/2026", "Karthik", "SM-1", "Villa", "Balaji", 74000, 6660, 6660, 0, 87320, 51800, 0, "Issued", "Part received", "Not invoiced", "", "03/12/2026", "Half by Friday",
     ]);
     expect(ws.getCell("A7").value).toBe("PO-002");
     expect(ws.rowCount).toBe(7);

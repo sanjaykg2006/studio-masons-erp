@@ -7,6 +7,7 @@ import {
   getOrderProjectHeader,
   listOrderInvoices,
   listOrderReceipts,
+  listOrderVersions,
 } from "@/modules/procurement/order-data";
 import { listBillingBranches } from "@/modules/finance/data";
 import { OrderDetailView } from "@/modules/procurement/components/order-detail";
@@ -20,13 +21,14 @@ export default async function OrderPage({
   const { projectId, orderId } = await params;
   await requireProjectPermission(projectId, "procurement.order", "read");
 
-  const [loaded, project, branches, receipts, invoices, refusals] = await Promise.all([
+  const [loaded, project, branches, receipts, invoices, versions, refusals] = await Promise.all([
     getOrder(orderId),
     getOrderProjectHeader(projectId),
     // The PO billing block prints from Finance's list, never from a copy in code.
     listBillingBranches(),
     listOrderReceipts(orderId),
     listOrderInvoices(orderId),
+    listOrderVersions(orderId),
     getRejectionNotes("order", [orderId]),
   ]);
   if (!loaded) notFound();
@@ -39,6 +41,7 @@ export default async function OrderPage({
       project={project}
       receipts={receipts}
       invoices={invoices}
+      versions={versions}
       branches={branches}
       rejection={refusals[orderId]}
     />
